@@ -30,7 +30,7 @@ export const en: Copy = {
   langSwitch: { label: 'По-русски', short: 'Рус' },
   sound: { on: 'Sound on', off: 'Sound off' },
   lamp: { label: 'Reading lamp', on: 'Lamp on: your compartment', off: 'Lamp off: the night' },
-  wipe: 'Wipe the glass',
+  wipe: 'WIPE',
   night: 'The night, stop by stop',
   stops: [
     ['21:04', 'Zürich'],
@@ -51,7 +51,8 @@ export const en: Copy = {
   },
   dinner: {
     title: 'Dinner until eleven',
-    body: 'Barley soup, braised beef or white beans, a pear and hard cheese. €24 with a glass of wine, in the third carriage.',
+    dishes: 'Barley soup, braised beef or white beans, a pear and hard cheese.',
+    body: '€24 with a glass of wine, in the third carriage.',
     link: 'Read the menu',
   },
   pick: {

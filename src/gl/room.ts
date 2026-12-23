@@ -7,6 +7,7 @@ import {
   GLSL3,
   Group,
   InterleavedBufferAttribute,
+  Matrix3,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
@@ -29,9 +30,15 @@ const FULL: Record<string, number> = {
   Uint16Array: 65535,
 };
 
+// prettier-ignore
+type Twelve = [number, number, number, number, number, number, number, number, number, number, number, number];
+
 /** Unpacks quantised attributes so that shaders can read real metres. */
 export function metres(mesh: Mesh): BufferGeometry {
   mesh.updateWorldMatrix(true, false);
+  const w = mesh.matrixWorld.elements;
+  const place = [w[0], w[1], w[2], w[4], w[5], w[6], w[8], w[9], w[10], w[12], w[13], w[14]];
+  const turn = [...new Matrix3().getNormalMatrix(mesh.matrixWorld).elements, 0, 0, 0];
   const g = new BufferGeometry();
   const src = mesh.geometry as BufferGeometry;
   for (const name of ['position', 'normal', 'uv', 'color']) {
@@ -44,12 +51,30 @@ export function metres(mesh: Mesh): BufferGeometry {
     const wide = a instanceof InterleavedBufferAttribute;
     const [step, from] = wide ? [a.data.stride, a.offset] : [a.itemSize, 0];
     const top = a.normalized ? (FULL[array.constructor.name] ?? 1) : 1;
-    for (let i = 0; i < a.count; i++)
-      for (let k = 0; k < n; k++) out[i * n + k] = (array[i * step + from + k] ?? 0) / top;
+    const bend = name === 'position' ? place : name === 'normal' ? turn : null;
+    if (bend) {
+      const [a0, a1, a2, b0, b1, b2, c0, c1, c2, d0, d1, d2] = bend as Twelve;
+      for (let i = 0, o = 0, q = from; i < a.count; i++, o += 3, q += step) {
+        const x = (array[q] ?? 0) / top;
+        const y = (array[q + 1] ?? 0) / top;
+        const z = (array[q + 2] ?? 0) / top;
+        const [X, Y, Z] = [
+          a0 * x + b0 * y + c0 * z + d0,
+          a1 * x + b1 * y + c1 * z + d1,
+          a2 * x + b2 * y + c2 * z + d2,
+        ];
+        const k = bend === turn ? 1 / (Math.hypot(X, Y, Z) || 1) : 1;
+        out[o] = X * k;
+        out[o + 1] = Y * k;
+        out[o + 2] = Z * k;
+      }
+    } else
+      for (let i = 0; i < a.count; i++)
+        for (let k = 0; k < n; k++) out[i * n + k] = (array[i * step + from + k] ?? 0) / top;
     g.setAttribute(name, new BufferAttribute(out, n));
   }
   g.setIndex(src.index);
-  return g.applyMatrix4(mesh.matrixWorld);
+  return g;
 }
 
 export const eachMesh = (root: Object3D, fn: (m: Mesh, name: string) => void): void =>

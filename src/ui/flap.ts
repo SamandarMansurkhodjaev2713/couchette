@@ -174,7 +174,8 @@ export class Board {
       this.stop = (): void => {
         cancelAnimationFrame(this.raf);
         c.remove();
-        c.width = old.width = now.width = 0;
+        // gives the memory back at once; Safari complains about a canvas without any size
+        for (const q of [c, old, now]) q.width = q.height = 1;
         this.stop = null;
         ok();
       };

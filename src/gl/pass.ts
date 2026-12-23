@@ -395,7 +395,7 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     const { from, aim, to, at } = this;
     if (tall) from.set(-64 + k * 8, 8, 142 - k * 10);
     else from.set(-72 + k * 11, 9 - k * 2, 138 - k * 9);
-    if (tall) aim.set(-27, -56, 8);
+    if (tall) aim.set(-27, -34, 8);
     else aim.set(-19 + k * 3, -9, 12);
     // the last move goes along the rails and into the mouth
     const q = into * into * (3 - 2 * into);

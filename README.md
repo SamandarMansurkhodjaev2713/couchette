@@ -19,7 +19,7 @@ Node 22 or newer. The Blender sources need Git LFS.
 
 ## What to try
 
-- Wipe the fog off the glass. The streak stays and water runs from it.
+- At 22:30 wipe the steamed glass, with a mouse or with a thumb sideways. Water runs from the streak and the mist closes over it. The key is W.
 - Press L, or the switch on the ledge: the lamp comes on and the glass shows your own compartment.
 - At 00:15 choose another compartment.
 - Pull the timetable out at the top right.

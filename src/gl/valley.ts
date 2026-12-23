@@ -773,7 +773,7 @@ export class Valley {
             h.z - Math.sin(h.a) * ahead,
           )
         : this.aim.set(car?.x ?? 0, 3, car?.y ?? 0);
-    const reach = near > dive ? (this.tall ? 56 : 46) : 30;
+    const reach = near > dive ? (this.tall ? 56 : 46) : this.tall ? 46 : 32;
     const dist = Math.exp(lerp(Math.log(D), Math.log(reach), e));
     // the arrival looks exactly where it is told to; the dive only leans that way
     const glide = near > dive ? (1 - dist / D) / (1 - reach / D) : 1 - dist / D;
@@ -782,7 +782,11 @@ export class Valley {
       lerp(0, target.y, glide),
       lerp(this.tall ? 100 : 62, target.z, glide),
     );
-    const pitch = lerp(this.tall ? 1.16 : 0.92, near > dive ? 0.09 : 0.13, step3(0.35, 1, e));
+    const pitch = lerp(
+      this.tall ? 1.16 : 0.92,
+      near > dive ? 0.09 : this.tall ? 0.34 : 0.16,
+      step3(0.35, 1, e),
+    );
     // half in front of the buffers, on the side the picture opens to
     const front = Math.atan2(Math.cos(h.a), -Math.sin(h.a));
     const yaw =

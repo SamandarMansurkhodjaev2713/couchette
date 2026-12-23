@@ -189,7 +189,7 @@ test('no WebGL: own frames and the whole text stay', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('html')).toHaveClass(/flat/);
   await goto(page, 3);
-  await expect(page.locator('.still img')).toHaveAttribute('src', /pass/);
+  await expect(page.locator('.still:not(.still-first) img')).toHaveAttribute('src', /pass/);
   await expect(page.locator('.nights')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -206,7 +206,7 @@ test('a processor pretending to be a graphics chip gets the still frames', async
   await page.goto('./');
   await expect(page.locator('html')).toHaveClass(/flat/);
   await goto(page, 3);
-  await expect(page.locator('.still img')).toHaveAttribute('src', /pass/);
+  await expect(page.locator('.still:not(.still-first) img')).toHaveAttribute('src', /pass/);
 });
 
 test('reduced motion keeps the order and the path', async ({ browser, baseURL }) => {

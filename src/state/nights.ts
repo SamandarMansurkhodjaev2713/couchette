@@ -64,8 +64,19 @@ export function firstNight(): Date {
 
 export const euro = (n: number, l: Lang): string => (l === 'ru' ? `${n}\u00a0€` : `€${n}`);
 const LOCALE: Record<Lang, string> = { en: 'en-GB', ru: 'ru-RU' };
-export const nice = (
-  d: Date,
-  l: Lang,
-  o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' },
-): string => d.toLocaleDateString(LOCALE[l], o).replace(/\.$/, '');
+const DAYS: Record<Lang, string[]> = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ru: ['вс,', 'пн,', 'вт,', 'ср,', 'чт,', 'пт,', 'сб,'],
+};
+const MONTHS: Record<Lang, string> = {
+  en: 'Jan Feb Mar Apr May Jun Jul Aug Sept Oct Nov Dec',
+  ru: 'янв февр мар апр мая июн июл авг сент окт нояб дек',
+};
+/**
+ * "Sat 26 Dec", or without the day of the week. Written by hand: the first call to the browser's own
+ * calendar takes thirty milliseconds on a phone, right when the first picture should appear.
+ */
+export const brief = (d: Date, l: Lang, weekday = true): string =>
+  `${weekday ? `${DAYS[l][d.getDay()] ?? ''} ` : ''}${d.getDate()} ${MONTHS[l].split(' ')[d.getMonth()] ?? ''}`;
+export const nice = (d: Date, l: Lang, o: Intl.DateTimeFormatOptions): string =>
+  d.toLocaleDateString(LOCALE[l], o).replace(/\.$/, '');

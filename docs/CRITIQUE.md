@@ -77,6 +77,45 @@ One line per finding: what was wrong and where, what was done, how it was checke
 
 - After the language had changed the browser asked for the icon at an address that does not exist. File names are fixed before the address changes; a test asks for the icon too.
 
+## Round 14, art direction: a strip of twenty frames down the page
+
+- 06:33: a black screen in the last tunnel, and one could stop there. Lamps now pass on the wet stone, then daylight creeps along it until it is the sea. Checked at nine places of the scroll.
+- 04:03: the camera went through the mouth of the tunnel and saw the back of the mountain. It follows the roof of the train into a round brick mouth and ends there.
+- 22:07 and 00:51: papers stood cut in half by the ledge. They come and go on their own clock and are always whole.
+- Pairs of equal frames at three stops: the pauses were longer than the scenes. They are a third shorter.
+
+## Round 15, material: the cliff
+
+- The rock had long torn stripes instead of ledges. Shelves are now cut into the ground itself every fourteen metres and snow lies on them.
+- First try: the edge of the snow followed the net of the ground and looked like torn paper. The edge is drawn per pixel. Far rock is darker and quieter.
+- Second try: every shelf was white and the face read as a pattern. Half of them are bare now.
+
+## Round 16, a buyer reads everything
+
+- The first board said you get on after dinner, the second stop sells dinner on board. The seat page put the lights out at 23:00, the timetable at 00:15. Both agree now.
+- Two of the three windows of the twin were so dim that they did not look for sale. All three are lit, the chosen one brighter.
+- Times and names of the stops shared one narrow line. The time stands above the name, both larger.
+
+## Round 17, the one moment worth showing
+
+- The wiping was there and nobody noticed: the mist was so thin that there was nothing to wipe. The pane is steamed from edge to edge now, and somebody has written on it with a finger.
+- A streak used to stay for good. It closes in half a minute, so there is a reason to wipe again.
+- Two black fades and a last dark tunnel broke the night into slides. The mist is the only curtain: it closes at the pane and opens somewhere else.
+- The sea came as a flash with a paper on top. The sun dries the pane from its own place, and for a third of a scroll there is nothing but water.
+
+## Round 18, the same night on a phone
+
+- Every screen was a picture with a board over its lower half. The pane is as wide as the screen, and three of the six stops show the picture alone before the paper comes.
+- The thumb left one dot: the browser took the finger for a scroll. Sideways belongs to the hand now, up and down to the page.
+- The sun was outside the frame at the best moment. The phone looks nine degrees to the right of where the desktop looks.
+- The sill took a fifth of the screen in two rows. It is one row, and the line of the night runs along its edge.
+- The word was two letters too wide for the narrow pane, and came back in the morning where nobody had written it.
+
+## Round 19, a slow connection
+
+- Four equal frames of a carriage from the side: the compartment had not arrived and the page waited at the ugliest end of the zoom. The compartment no longer waits for the mountain; whoever is still faster keeps the name in the snow and gets the change under a passing train.
+- That train was two beige rectangles when the scroll stopped on it. It has curtains, berths and steel lips round its windows.
+
 ## Still weak
 
 - Trees beside the line are cards with depth, not models: seen from the side they would be thin. The window never shows them so.

@@ -4,6 +4,7 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Vector4,
   type BufferGeometry,
@@ -12,6 +13,7 @@ import {
 } from 'three';
 import { NOISE } from './glsl';
 import type { Path, Spot } from './path';
+import type { Job } from './slices';
 import { eachMesh, metres } from './room';
 
 export const CARS = 9;
@@ -86,7 +88,7 @@ const weather = (s: WebGLProgramParametersWithUniforms): void => {
 };
 
 /** One set of materials for both outside views; the windows know which compartment they belong to. */
-export function trainParts(glb: Object3D): TrainParts {
+export function* trainParts(glb: Object3D): Job<TrainParts> {
   const parts: TrainParts = { Car: [], Loco: [], Bogie: [], Wheelset: [] };
   const mats = new Map<string, MeshStandardMaterial>();
   const paint = (name: string, open: boolean): MeshStandardMaterial => {
@@ -156,7 +158,10 @@ export function trainParts(glb: Object3D): TrainParts {
     mats.set(key, m);
     return m;
   };
-  eachMesh(glb, (m, name) => {
+  const all: [Mesh, string][] = [];
+  eachMesh(glb, (m, name) => all.push([m, name]));
+  for (const [m, name] of all) {
+    yield;
     let o: Object3D | null = m;
     while (o && !(o.name in parts)) o = o.parent;
     if (o)
@@ -168,7 +173,7 @@ export function trainParts(glb: Object3D): TrainParts {
           name === 'roof' || name === 'frame' || (name === 'body' && o.name === 'Loco'),
         ),
       });
-  });
+  }
   return parts;
 }
 

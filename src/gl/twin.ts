@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { NOISE } from './glsl';
 import { eachMesh, metres } from './room';
+import type { Job } from './slices';
 
 const VERT = /* glsl */ `
 out vec3 vP;out vec3 vN;out vec2 vL;out vec3 vW;
@@ -77,34 +78,43 @@ export class Twin {
   private readonly platform = { value: 1 };
   private readonly trash: { dispose(): void }[] = [];
 
-  constructor(glb: Object3D, bake: Texture) {
-    eachMesh(glb, (m, name) => {
-      const [tint, rough, soft] = TINT[name] ?? ['#888888', 0.5, false];
-      const g = metres(m);
-      const mat = new ShaderMaterial({
-        glslVersion: GLSL3,
-        vertexShader: VERT,
-        fragmentShader: FRAG,
-        side: DoubleSide,
-        uniforms: {
-          uBake: { value: bake },
-          uCol: { value: new Color(tint) },
-          uOn: { value: this.on },
-          uSky: { value: this.sky },
-          uEmit: { value: name === 'bulb' ? 1 : 0 },
-          uRough: { value: rough },
-          uSoft: { value: soft ? 1 : 0 },
-          uPlat: this.platform,
-          uEyeW: { value: this.eye },
-        },
-      });
-      const mesh = new Mesh(g, mat);
-      this.group.add(mesh);
-      this.trash.push(g, mat);
-    });
+  static *build(glb: Object3D, bake: Texture): Job<Twin> {
+    const twin = new Twin();
+    const all: [Mesh, string][] = [];
+    eachMesh(glb, (m, name) => all.push([m, name]));
+    for (const [m, name] of all) {
+      yield;
+      twin.dress(m, name, bake);
+    }
     // its side stands 2.3 m from our glass, on the next track
-    this.group.position.set(0, 0, -2.3);
-    this.group.scale.z = -1;
+    twin.group.position.set(0, 0, -2.3);
+    twin.group.scale.z = -1;
+    return twin;
+  }
+
+  private dress(m: Mesh, name: string, bake: Texture): void {
+    const [tint, rough, soft] = TINT[name] ?? ['#888888', 0.5, false];
+    const g = metres(m);
+    const mat = new ShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      side: DoubleSide,
+      uniforms: {
+        uBake: { value: bake },
+        uCol: { value: new Color(tint) },
+        uOn: { value: this.on },
+        uSky: { value: this.sky },
+        uEmit: { value: name === 'bulb' ? 1 : 0 },
+        uRough: { value: rough },
+        uSoft: { value: soft ? 1 : 0 },
+        uPlat: this.platform,
+        uEyeW: { value: this.eye },
+      },
+    });
+    const mesh = new Mesh(g, mat);
+    this.group.add(mesh);
+    this.trash.push(g, mat);
   }
 
   dispose(): void {

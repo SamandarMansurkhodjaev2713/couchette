@@ -29,7 +29,7 @@ export async function lost(): Promise<void> {
     const y = 1 - (e.clientY / innerHeight) * 2;
     s.point(x, y);
     const on = s.touch(x, y);
-    if (on) s.fog.wipe(on.u, on.v);
+    if (on) s.fog.wipe(on.u, on.v, 0.07);
   });
   requestAnimationFrame(tick);
   document.documentElement.classList.add('live');

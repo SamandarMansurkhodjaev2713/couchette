@@ -107,6 +107,8 @@ export function languages(): void {
       save('lang', to);
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
       e.preventDefault();
+      // Safari leaves a clicked link without focus, and the next Tab would start from the top of the page
+      a.focus({ preventScroll: true });
       const href = a.href;
       // the other alphabet has to be here first, or the flaps would fall onto fallback letters
       void Promise.race([letters(), new Promise((ok) => setTimeout(ok, 500))])

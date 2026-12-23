@@ -30,15 +30,15 @@ Any key, touch or turn of the wheel ends it: what is left goes by with a time co
 
 ## Scroll
 
-Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a short pause. Three cuts have a moment of dark or glare; a scroll that stops there is carried on to the nearer picture. The picture follows the scroll with a time constant of 0.16 s, in both directions.
+Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a short pause. Twice the pane is steamed from edge to edge; a scroll that stops there is carried on to the nearer picture. The picture follows the scroll with a time constant of 0.16 s, in both directions.
 
-| Between       | How                                                                                                                                 | Why                                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 21:04 → 22:30 | A train on the next track covers the glass                                                                                          | You are on the line now, others are too    |
-| 22:30 → 00:15 | No cut: we brake into a station                                                                                                     | 1.2 m/s² is the most a sleeper forgives    |
-| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture                                                                          | Two different darks, the second one longer |
-| 03:00 → 05:50 | The camera goes into the mouth after the last carriage                                                                              |                                            |
-| 05:50 → 07:12 | Into a last tunnel: lamps pass, then daylight creeps along the wet stone from the front until it fills the glass, and it is the sea | The one loud moment                        |
+| Between       | How                                                                                                | Why                                             |
+| ------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 21:04 → 22:30 | A train on the next track covers the glass                                                         | You are on the line now, others are too         |
+| 22:30 → 00:15 | No cut: we brake into a station                                                                    | 1.2 m/s² is the most a sleeper forgives         |
+| 00:15 → 03:00 | The twin leaves, the mist closes, the eye comes up to the pane; the mist opens on the viaduct      | Breath on glass is the only curtain a berth has |
+| 03:00 → 05:50 | Over the roof into the mouth, lamps go by on the wet pane, the eye draws back into the compartment | You wake up from where you fell asleep          |
+| 05:50 → 07:12 | The eye comes up to the pane, the sun dries it from its own place outwards, and it is the sea      | The one loud moment                             |
 
 ## Things
 
@@ -50,7 +50,9 @@ Whole numbers are stops. The way between two stops takes one screen of scroll, t
 - **Door** between pages: 0.4 s, a heavy leaf with a soft end.
 - **Timetable**: one sheet with five creases. A single number, 0 folded and 1 open, places every leaf; a critically damped spring moves it (10.5 s⁻¹ opening, 15 s⁻¹ closing), so it can turn back at any angle. Each hinge starts 0.115 after the one before and carries the rest of the packet with it.
 - **Language**: a split-flap board. A letter falls in 0.15 s, the wave crosses the window in 0.43 s from left to right, everything is still after 0.8 s. The words underneath have already changed; one canvas draws the flaps.
-- **Drops** gather, stick for up to 1.4 s, then run at no more than 150 px/s. Every knock shortens the wait.
+- **Mist** closes over a trace in 33 s, from its edges inwards, because a trace is thinner there. A pane nobody touches gets one sweep of a sleeve after 3.4 s, 1.25 s long.
+- **Wind** of the other train: the torn edge of the mist crosses the pane with its nose and leaves long rags.
+- **Drops** gather under a stroke, stick for up to 1.2 s, then run at no more than 170 px/s, stretched by their speed. Every knock shortens the wait.
 
 ## Reduced motion
 

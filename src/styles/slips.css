@@ -5,7 +5,7 @@
   pointer-events: none;
 }
 .stop {
-  height: 175svh;
+  height: 180svh;
 }
 .stop-0 {
   height: 145svh;
@@ -14,7 +14,7 @@
   height: 195svh;
 }
 .stop-5 {
-  height: 150svh;
+  height: 175svh;
 }
 .slip {
   pointer-events: auto;
@@ -396,4 +396,10 @@ html:not(.js) .scene {
   .ticket {
     width: 270px;
   }
+}
+
+/* up and down belongs to the page, sideways to the hand on the glass */
+.is-home,
+.is-missing {
+  touch-action: pan-y pinch-zoom;
 }

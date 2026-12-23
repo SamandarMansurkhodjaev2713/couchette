@@ -2,7 +2,7 @@ import { rails } from '../audio/rails';
 import type { Kind } from '../content/types';
 import type { Stage } from '../gl/stage';
 import { choice, choose, watch } from '../state/choice';
-import { euro, free, iso, KINDS, nice, plus, price, today } from '../state/nights';
+import { brief, euro, free, iso, KINDS, plus, price, today } from '../state/nights';
 import { once } from '../state/store';
 import { chip, $, $$, calm, clamp, copy, lang, onSpeak, held } from './dom';
 
@@ -30,7 +30,7 @@ function prices(): void {
         const open = free(d, k) > 0;
         return `<td class="${open ? '' : 'gone'}">${open ? euro(price(d, k), lang) : copy.pass.full}</td>`;
       }).join('');
-      return `<tr><th scope="row"><a href="booking/?night=${iso(d)}">${nice(d, lang)}</a></th>${cells}</tr>`;
+      return `<tr><th scope="row"><a href="booking/?night=${iso(d)}">${brief(d, lang)}</a></th>${cells}</tr>`;
     })
     .join('');
 }
@@ -73,7 +73,7 @@ export function night(): void {
     const s = stops[i];
     if (!s) return;
     scrollTo({
-      top: i === 0 ? 0 : s.offsetTop + Math.max(0, (s.offsetHeight - innerHeight) * 0.35),
+      top: i === 0 ? 0 : s.offsetTop + Math.max(0, (s.offsetHeight - innerHeight) * 0.42),
       behavior: calm.matches ? 'instant' : 'smooth',
     });
     if (focus) {
@@ -92,7 +92,7 @@ export function night(): void {
   // Papers wait below the ledge while their stop is far away; a Tab into one brings the night to it.
   slips.forEach((s, i) =>
     s.addEventListener('focusin', () => {
-      if (Math.abs(reading(rule) - i) > 0.2) jump(i, false);
+      if (s.classList.contains('away') || Math.abs(reading(rule) - i) > 0.2) jump(i, false);
     }),
   );
 
@@ -109,7 +109,16 @@ export function night(): void {
     [from, at0] = [u, t];
     slips.forEach((s, i) => {
       const off = Math.abs(u - i);
-      const on = up[i] ? off < 0.36 : off < 0.3 && pace < 2.4;
+      // the steamed pane and the sea get the whole screen first, the paper comes with the next turn of
+      // the wheel; with nothing moving there is nothing to wait for
+      const early =
+        (i === 1 || i === 5 || (i === 3 && narrow.matches)) &&
+        u >= i - 0.36 &&
+        u <= i &&
+        !flat() &&
+        !calm.matches &&
+        scrollY < (rule.tops[i] ?? 0) + rule.h * 0.28;
+      const on = !early && (up[i] ? off < 0.36 : off < 0.3 && pace < 2.4);
       if (on === up[i]) return;
       up[i] = on;
       s.classList.toggle('away', !on);
@@ -121,7 +130,7 @@ export function night(): void {
   let shown = -1;
   const read = (): number => {
     const u = reading(rule);
-    if (u === shown) return u;
+    if (u === shown && u % 1) return u;
     shown = u;
     papers(u);
     const at = Math.min(4, Math.floor(u));
@@ -175,6 +184,7 @@ export function night(): void {
     }),
   );
   onSpeak(() => {
+    if (stage) stage.word = copy.wipe;
     prices();
     lampText();
     $('[data-kind-line]').textContent = copy.kinds[choice().kind].line;
@@ -239,7 +249,7 @@ export function night(): void {
     const y = 1 - (e.clientY / innerHeight) * 2;
     if (e.pointerType === 'mouse') stage.point(x, y);
     const on = !(e.target as Element).closest('.slip, .ledge, .top') ? stage.touch(x, y) : null;
-    if (on) stage.fog.wipe(on.u, on.v, e.pointerType === 'mouse' ? 0.055 : 0.13);
+    if (on) stage.fog.wipe(on.u, on.v, e.pointerType === 'mouse' ? 0.075 : 0.17);
     else stage.fog.lift();
     nudge();
   };
@@ -249,17 +259,6 @@ export function night(): void {
     stage?.fog.lift();
     hand(e);
   });
-  // while the page scrolls under a thumb the browser cancels pointer events, touch events go on
-  addEventListener(
-    'touchmove',
-    (e) => {
-      const p = e.touches[0];
-      if (!stage || !p || (e.target as Element).closest('.slip, .ledge, .top')) return;
-      const on = stage.touch((p.clientX / innerWidth) * 2 - 1, 1 - (p.clientY / innerHeight) * 2);
-      if (on) stage.fog.wipe(on.u, on.v, 0.13);
-    },
-    { passive: true },
-  );
   addEventListener('touchend', () => stage?.fog.lift(), { passive: true });
   addEventListener('keydown', (e) => {
     hurry();
@@ -271,7 +270,7 @@ export function night(): void {
     )
       return;
     if (e.code === 'KeyL') setLamp(!lampOn);
-    if (e.code === 'KeyW') stage?.fog.clear();
+    if (e.code === 'KeyW') stage?.fog.sleeve();
   });
   addEventListener('wheel', hurry, { passive: true });
 
@@ -298,6 +297,7 @@ export function night(): void {
       busy: held,
     });
     s.lamp = lampOn;
+    s.word = copy.wipe;
     s.kind = choice().kind;
     const fit = (): void => {
       const b = canvas.parentElement?.getBoundingClientRect();

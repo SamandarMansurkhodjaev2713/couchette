@@ -31,6 +31,8 @@ void main(){
  z=mix(z,-4.3-mod(-z,2.1),uFull);s*=mix(1.,.40,uFull);float span=-z*2.7+90.;
  float x=mod(aPlace.x*span-uDist,span)-span*.5;
  float w=12.*s,h=24.*s;
+ // a spruce fills three quarters of its cell: the empty margins need not be drawn
+ float trim=aKind.x<5.5||(aKind.x>13.5&&aKind.x<14.5)?.78:1.;
  float house=step(7.5,aKind.x)*step(aKind.x,11.5)+step(14.5,aKind.x);
  float dens=mix(uDens.x,uDens.y,house);
  // inland trees thin out where the lake or the cliff begins; the coast keeps bare trees and scrub only
@@ -40,8 +42,8 @@ void main(){
  if(uLake>.5&&-z>30.)dens=0.;
  float on=step(aKind.y,dens);
  float g=mix(-2.5,-3.4,smoothstep(20.,120.,-z));
- vec3 p=vec3(x+position.x*(w+uBlur*2.),g-.4*s+(position.y+.5)*h,z);
- vUv=vec2(position.x*(w+uBlur*2.)/w,position.y+.5);
+ vec3 p=vec3(x+position.x*(w*trim+uBlur*2.),g-.4*s+(position.y+.5)*h,z);
+ vUv=vec2(position.x*(w*trim+uBlur*2.)/w,position.y+.5);
  vK=aKind;vCell=vec2(mod(aKind.x,8.),aKind.x<8.?1.:0.);vZ=-z;vX=p.x;vH=p.y;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  if(on<.5)gl_Position=vec4(2.,2.,2.,1.);
@@ -55,17 +57,25 @@ ${NOISE}${SKY}
 vec2 cell(vec2 p){return (vCell+clamp(p,.004,.996))/vec2(8.,2.);}
 void main(){
  float bw=uBlur/12.;vec4 c=vec4(0);float l=0.;
- float flip=vK.z>.5?-1.:1.,near=smoothstep(110.,60.,vZ);
+ float flip=vK.z>.5?-1.:1.,near=smoothstep(110.,60.,vZ),close=smoothstep(46.,30.,vZ);
+ vec2 p=vec2(vUv.x*flip+.5,vUv.y);
+ vec2 px=vec2(textureSize(uMap,0))/vec2(8.,2.),dx=dFdx(vUv)*px,dy=dFdy(vUv)*px;float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))-.3);
+ // most of a tree's cell is air: ask a very small copy of the picture first
+ if(textureLod(uMap,cell(p),5.).a<.004)discard;
  // The picture knows its own shape: how far every twig stands towards us. Follow the look into it, from the
- // nearest branches to the farthest, and the tree turns as it goes by.
- vec2 p=vec2(vUv.x*flip+.5,vUv.y);vec3 f=vec3(.5);
- if(near>0.){vec2 look=clamp(vec2(vX*flip,(vH-1.8)*.5)/vZ,-1.3,1.3)*near;vec2 q=p;float d=.36;
+ // nearest branches to the farthest, and the tree turns as it goes by. Far off the turn is less than a pixel.
+ vec3 f=vec3(.5);
+ if(close>0.){vec2 look=clamp(vec2(vX*flip,(vH-1.8)*.5)/vZ,-1.3,1.3)*close;float d=.36;
   // a slightly blurred depth keeps every bough whole; the last step lands between the two sides of its surface
-  float was=d,gap=0.;for(int i=0;i<8;i++){q=p-look*d;float t=textureLod(uForm,cell(q),2.4).b-.5;if(t>=d){d=mix(d,was,clamp((t-d)/max(t-d+gap,1e-3),0.,1.));break;}gap=d-t;was=d;d-=.09;}
-  p-=look*d;f=textureLod(uForm,cell(p),.6).rgb;}
- for(int i=0;i<7;i++){float u=p.x+(float(i)/6.-.5)*bw*flip;if(u<.004||u>.996)continue;
-  vec2 uv=cell(vec2(u,p.y));vec4 t=textureLod(uMap,uv,0.);c+=vec4(t.rgb*t.a,t.a);l+=texture(uLit,uv).r*t.a;}
- c/=7.;l/=7.;if(c.a<.008)discard;
+  float was=d,gap=0.;for(int i=0;i<8;i++){float t=textureLod(uForm,cell(p-look*d),2.4).b-.5;if(t>=d){d=mix(d,was,clamp((t-d)/max(t-d+gap,1e-3),0.,1.));break;}gap=d-t;was=d;d-=.09;}
+  p-=look*d;}
+ if(near>0.)f=textureLod(uForm,cell(p),.6).rgb;
+ float house=step(7.5,vK.x)*step(vK.x,11.5)+step(14.5,vK.x);
+ // the shutter smears only what is near enough to move by more than a pixel while it is open
+ int n=vZ<18.?7:vZ<46.?4:1;
+ for(int i=0;i<n;i++){float u=p.x+(n>1?float(i)/float(n-1)-.5:0.)*bw*flip;if(u<.004||u>.996)continue;
+  vec2 uv=cell(vec2(u,p.y));vec4 t=textureLod(uMap,uv,lod);c+=vec4(t.rgb*t.a,t.a);if(house>.5)l+=textureLod(uLit,uv,max(0.,lod-1.)).r*t.a;}
+ c/=float(n);l/=float(n);if(c.a<.008)discard;
  vec3 a=c.rgb/c.a;
  vec3 hz=skyCol(normalize(vec3(.3,.02,-1.)));
  vec3 N=vec3((f.r*2.-1.)*flip,f.g*2.-1.,0.);N.z=sqrt(max(.04,1.-dot(N.xy,N.xy)));N=normalize(N);
@@ -77,7 +87,6 @@ void main(){
  col+=a*vec3(1.,.66,.38)*uOwn*exp(-(vZ-5.)*.13)*.30*(1.-uDay)*smoothstep(7.,1.,abs(vH-1.2))*mix(1.,.35+.9*N.z,near);
  for(int i=0;i<4;i++){vec3 q=vec3(vX,vH,-vZ)-uLampP[i].xyz;float qq=dot(q,q);col+=a*uLampC[i]*(2.6/(3.+qq))*mix(1.,.25+1.5*max(0.,dot(N,-q)/sqrt(qq+.01)),near);}
  col=mix(col,hz,1.-exp(-vZ/mix(620.,500.,uDay)));
- float house=step(7.5,vK.x)*step(vK.x,11.5)+step(14.5,vK.x);
  col+=l*house*vec3(1.,.63,.33)*2.4*(.55+.9*vK.w)*(1.-uDay)*step(.12,vK.w*uTown);
  o=vec4(col,1.)*c.a;}
 `;

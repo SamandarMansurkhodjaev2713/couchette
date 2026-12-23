@@ -32,7 +32,7 @@ export interface Copy {
   stops: [string, string][];
   ticket: { cta: string; from: string };
   hero: { a: string; at: string; b: string; bt: string; line: string; vh: string };
-  dinner: { title: string; body: string; link: string };
+  dinner: { title: string; dishes: string; body: string; link: string };
   pick: { title: string; body: string; legend: string; go: string; lit: Record<Kind, string> };
   pass: { title: string; caption: string; night: string; full: string; note: string };
   light: { title: string; body: string };

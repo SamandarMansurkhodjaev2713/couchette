@@ -1,6 +1,6 @@
 import { rails } from '../audio/rails';
 import { choice, fromAddress, watch, type Choice } from '../state/choice';
-import { euro, nice, price } from '../state/nights';
+import { euro, brief, price } from '../state/nights';
 import { $, $$, calm, copy, lang, onSpeak } from './dom';
 import { languages } from './lang';
 import { menu } from './menu';
@@ -79,7 +79,7 @@ function ticket(): void {
     $('[data-ticket-name]', t).textContent = c.name.trim() || copy.ticket.cta;
     $('[data-ticket-kind]', t).textContent = copy.kinds[c.kind].name;
     $('[data-ticket-price]', t).textContent =
-      `${nice(c.day, lang, { day: 'numeric', month: 'short' })}, ${euro(price(c.day, c.kind), lang)}`;
+      `${brief(c.day, lang, false)}, ${euro(price(c.day, c.kind), lang)}`;
   };
   watch(write);
   onSpeak(() => write(choice()));
