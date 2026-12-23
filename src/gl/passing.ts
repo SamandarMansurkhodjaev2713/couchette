@@ -1,0 +1,147 @@
+import {
+  GLSL3,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  type IUniform,
+  type Texture,
+} from 'three';
+import { NOISE, SKY } from './glsl';
+
+/** Seeded, so the same wood stands in the same place every night. */
+export function random(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const VERT = /* glsl */ `
+in vec4 aPlace;in vec4 aKind;out vec2 vUv;out vec4 vK;out float vZ;out float vX;out float vH;flat out vec2 vCell;
+uniform float uDist,uBlur,uCoast,uLake;uniform vec2 uDens;
+void main(){
+ float z=aPlace.y,s=aPlace.z,span=-z*2.7+90.;
+ float x=mod(aPlace.x*span-uDist,span)-span*.5;
+ float w=12.*s,h=24.*s;
+ float house=step(7.5,aKind.x)*step(aKind.x,11.5)+step(14.5,aKind.x);
+ float dens=mix(uDens.x,uDens.y,house);
+ // inland trees thin out where the lake or the cliff begins; the coast keeps bare trees and scrub only
+ float spruce=step(aKind.x,5.5)+step(13.5,aKind.x)*step(aKind.x,14.5);
+ if(uCoast>.5&&(spruce>.5||house>.5||-z>20.))dens=0.;
+ if(uLake>.5&&-z>30.)dens=0.;
+ float on=step(aKind.y,dens);
+ float g=mix(-2.5,-3.4,smoothstep(20.,120.,-z));
+ vec3 p=vec3(x+position.x*(w+uBlur*2.),g-.4*s+(position.y+.5)*h,z);
+ vUv=vec2(position.x*(w+uBlur*2.)/w,position.y+.5);
+ vK=aKind;vCell=vec2(mod(aKind.x,8.),aKind.x<8.?1.:0.);vZ=-z;vX=p.x;vH=p.y;
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ if(on<.5)gl_Position=vec4(2.,2.,2.,1.);
+}
+`;
+const FRAG = /* glsl */ `
+precision highp float;
+in vec2 vUv;in vec4 vK;in float vZ;in float vX;in float vH;flat in vec2 vCell;out vec4 o;
+uniform sampler2D uMap,uLit;uniform float uBlur,uOwn,uTown;uniform vec4 uLampP[4];uniform vec3 uLampC[4];
+${NOISE}${SKY}
+void main(){
+ float bw=uBlur/12.;vec4 c=vec4(0);float l=0.;
+ float flip=vK.z>.5?-1.:1.;
+ for(int i=0;i<7;i++){float u=(vUv.x+(float(i)/6.-.5)*bw)*flip+.5;if(u<.004||u>.996)continue;
+  vec2 uv=(vCell+vec2(u,clamp(vUv.y,.003,.997)))/vec2(8.,2.);vec4 t=textureLod(uMap,uv,0.);c+=vec4(t.rgb*t.a,t.a);l+=texture(uLit,uv).r*t.a;}
+ c/=7.;l/=7.;if(c.a<.008)discard;
+ vec3 a=c.rgb/c.a;
+ vec3 hz=skyCol(normalize(vec3(.3,.02,-1.)));
+ vec3 col=a*vec3(.30,.46,.47)*.62*(1.-uDay)+a*vec3(1.0,.62,.44)*.42*uDay;
+ // our own windows reach the first trees, and every lamp we pass lights its neighbours
+ col+=a*vec3(1.,.66,.38)*uOwn*exp(-(vZ-5.)*.13)*.30*(1.-uDay)*smoothstep(7.,1.,abs(vH-1.2));
+ for(int i=0;i<4;i++){vec3 q=vec3(vX,vH,-vZ)-uLampP[i].xyz;col+=a*uLampC[i]*(2.6/(3.+dot(q,q)));}
+ col=mix(col,hz,1.-exp(-vZ/mix(1500.,500.,uDay)));
+ float house=step(7.5,vK.x)*step(vK.x,11.5)+step(14.5,vK.x);
+ col+=l*house*vec3(1.,.63,.33)*2.4*(.55+.9*vK.w)*(1.-uDay)*step(.12,vK.w*uTown);
+ o=vec4(col,1.)*c.a;}
+`;
+
+/** Pictures standing at real distances. Only x ever changes, so one back-to-front order is enough. */
+export class Passing {
+  readonly scene = new Scene();
+  private readonly geo = new InstancedBufferGeometry();
+  private readonly mat: ShaderMaterial;
+
+  constructor(map: Texture, lit: Texture, shared: Record<string, IUniform>, few: boolean) {
+    const r = random(606);
+    const rows: { z: number; x: number; s: number; k: number; d: number }[] = [];
+    const put = (
+      n: number,
+      z0: number,
+      z1: number,
+      kinds: number[],
+      s0: number,
+      s1: number,
+      bias = 1,
+    ) => {
+      for (let i = 0; i < n; i++) {
+        const z = z0 + (z1 - z0) * r() ** bias;
+        rows.push({
+          z: -z,
+          x: r(),
+          s: s0 + (s1 - s0) * r(),
+          k: kinds[Math.floor(r() * kinds.length)] ?? 0,
+          d: r(),
+        });
+      }
+    };
+    const k = few ? 0.6 : 1;
+    put(16 * k, 9, 17, [6, 7, 12, 13, 12, 13], 0.8, 1.15);
+    put(26 * k, 11, 28, [0, 1, 2, 3, 4, 5, 6, 14, 14], 0.75, 1.05);
+    put(120 * k, 34, 120, [0, 1, 2, 3, 4, 5, 6], 0.8, 1.15, 1.4);
+    put(360 * k, 120, 620, [0, 1, 2, 3, 5, 5], 0.85, 1.25, 1.3);
+    put(12, 24, 29, [9, 10], 1, 1);
+    put(26, 34, 170, [8, 9, 10, 8, 9, 15, 11], 1, 1.1);
+    rows.sort((a, b) => a.z - b.z);
+    const place = new Float32Array(rows.length * 4);
+    const kind = new Float32Array(rows.length * 4);
+    rows.forEach((o, i) => {
+      place.set([o.x, o.z, o.s, 0], i * 4);
+      kind.set([o.k, o.d, o.k > 7 && o.k !== 14 ? 0 : r(), r()], i * 4);
+    });
+    const q = new PlaneGeometry(1, 1);
+    this.geo.index = q.index;
+    this.geo.setAttribute('position', q.getAttribute('position'));
+    this.geo.setAttribute('aPlace', new InstancedBufferAttribute(place, 4));
+    this.geo.setAttribute('aKind', new InstancedBufferAttribute(kind, 4));
+    this.geo.instanceCount = rows.length;
+    this.mat = new ShaderMaterial({
+      glslVersion: GLSL3,
+      uniforms: {
+        ...shared,
+        uMap: { value: map },
+        uLit: { value: lit },
+        uDens: { value: [0.8, 0.5] },
+      },
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: true,
+      premultipliedAlpha: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const m = new Mesh(this.geo, this.mat);
+    m.frustumCulled = false;
+    this.scene.add(m);
+  }
+
+  density(trees: number, houses: number): void {
+    (this.mat.uniforms.uDens as IUniform<number[]>).value = [trees, houses];
+  }
+
+  dispose(): void {
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
