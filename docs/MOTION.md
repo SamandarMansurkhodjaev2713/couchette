@@ -26,13 +26,13 @@ The land does not sway. The carriage does, so the outside camera is the inside c
 
 Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a pause. The picture follows the scroll with a time constant of 0.16 s, in both directions.
 
-| Between       | How                                                                  | Why                                        |
-| ------------- | -------------------------------------------------------------------- | ------------------------------------------ |
-| 21:04 → 22:30 | A train on the next track covers the glass                           | You are on the line now, others are too    |
-| 22:30 → 00:15 | No cut: we brake into a station                                      | 1.2 m/s² is the most a sleeper forgives    |
-| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture           | Two different darks, the second one longer |
-| 03:00 → 05:50 | The camera goes into the mouth after the last carriage               |                                            |
-| 05:50 → 07:12 | Black for a third of a screen, sound falls away, 0.4 s of white, sea | The one loud moment                        |
+| Between       | How                                                                                                 | Why                                        |
+| ------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 21:04 → 22:30 | A train on the next track covers the glass                                                          | You are on the line now, others are too    |
+| 22:30 → 00:15 | No cut: we brake into a station                                                                     | 1.2 m/s² is the most a sleeper forgives    |
+| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture                                          | Two different darks, the second one longer |
+| 03:00 → 05:50 | The camera goes into the mouth after the last carriage                                              |                                            |
+| 05:50 → 07:12 | Black for a third of a screen, sound falls away, white that thins out over a third of a screen, sea | The one loud moment                        |
 
 ## Things
 

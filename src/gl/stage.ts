@@ -144,7 +144,7 @@ export class Stage {
       });
     this.out = rt(true, o.few ? 2 : 4, true);
     this.ref = rt(false, 0, true);
-    this.main = rt(true, o.few ? 2 : 4, true);
+    this.main = rt(true, 2, true);
     this.win = o.tall ? new Vector4(0.36, 1.2, 2.16, 0.09) : new Vector4(0.8, 1.2, 2.08, 0.09);
     this.fog = new Fog(
       (this.win.x * 2) / (this.win.z - this.win.y),
@@ -247,7 +247,7 @@ export class Stage {
 
   resize(w: number, h: number): void {
     this.size = { w, h };
-    const dpr = Math.min(window.devicePixelRatio || 1, this.o.few ? 1.6 : 1.75) * this.quality;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.o.few ? 1.6 : 1.5) * this.quality;
     this.r.setPixelRatio(dpr);
     this.r.setSize(w, h, false);
     const [W, H] = [Math.max(2, Math.round(w * dpr)), Math.max(2, Math.round(h * dpr))];

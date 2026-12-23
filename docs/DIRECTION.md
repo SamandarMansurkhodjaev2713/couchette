@@ -4,7 +4,7 @@
 
 **Law.** Everything on screen is measured in metres and seconds. The land goes by at 25 m/s, so a thing at 6 m races and a thing at 6 km stands still. Nobody picks a parallax factor by hand. See [MOTION.md](MOTION.md).
 
-**Share-worthy scene.** 00:15. The glass is fogged. You wipe it, and a metre and a half away stands the twin train from Trieste. Its three windows are the three things we sell: a seat, a couchette, a sleeper for two. The one you choose has its lamp on. Then one of the two trains starts to move, and for a second you cannot tell which.
+**Share-worthy scene.** 00:15. The glass is fogged. You wipe it, and two metres away stands the twin train from Trieste. Its three windows are the three things we sell: a seat, a couchette, a sleeper for two. The one you choose has its lamp on. Then one of the two trains starts to move, and for a second you cannot tell which.
 
 ## Storyboard, desktop
 
@@ -47,3 +47,4 @@ Text never lies on the picture. It is printed on something: a destination board,
 - **The outside is seen exactly twice.** Everything else is seen from the pillow.
 - **The twin is the shop window.** A picker over a photo would leave the world; a train alongside is what you do see at a quarter past midnight.
 - **Models are ours**, built by the scripts in `art/`. No downloaded assets.
+- **No animation library.** Every movement is a function of scroll, time or a spring, written in a few lines each. A tween engine would have nothing to do.

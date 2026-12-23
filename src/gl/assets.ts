@@ -1,4 +1,11 @@
-import { NoColorSpace, SRGBColorSpace, TextureLoader, type Group, type Texture } from 'three';
+import {
+  NoColorSpace,
+  RedFormat,
+  SRGBColorSpace,
+  TextureLoader,
+  type Group,
+  type Texture,
+} from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -14,6 +21,8 @@ export const model = async (name: string): Promise<Group> =>
 export async function picture(name: string, colour: boolean): Promise<Texture> {
   const t = await pics.loadAsync(`${root()}textures/${name}.webp`);
   t.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
+  // light maps are grey: one byte per texel instead of four
+  if (!colour) t.format = RedFormat;
   t.anisotropy = 4;
   return t;
 }

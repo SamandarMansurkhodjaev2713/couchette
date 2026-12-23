@@ -511,7 +511,7 @@ export class Valley {
     this.moon.castShadow = true;
     const c = this.moon.shadow.camera;
     [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-1300, 1300, 1000, -1000, 10, 3200];
-    this.moon.shadow.mapSize.set(few ? 2048 : 4096, few ? 2048 : 4096);
+    this.moon.shadow.mapSize.set(few ? 1920 : 3072, few ? 1480 : 2364);
     this.moon.shadow.normalBias = 2.5;
     this.moon.shadow.autoUpdate = false;
     this.moon.shadow.needsUpdate = true;
