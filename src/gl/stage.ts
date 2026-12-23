@@ -525,7 +525,7 @@ export class Stage {
     this.r.clear();
     if (tun < 1) {
       this.r.render(land.back, oc);
-      passing.density(day ? 0.55 : 0.62, day ? 0 : 0.5);
+      passing.density(day ? 0.55 : 0.62, day || this.lonely ? 0 : 0.5);
       this.r.render(passing.scene, oc);
     }
     if (near) this.r.render(this.twinScene, oc);

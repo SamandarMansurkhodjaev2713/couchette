@@ -237,7 +237,7 @@ export const en: Copy = {
   },
   missing: {
     title: 'This train doesn’t stop here.',
-    body: 'A dark halt, one lamp, no platform. We’re already past it.',
+    body: 'A lot of snow and no platform. We’re already past it.',
     back: 'Back to your berth',
   },
 };
