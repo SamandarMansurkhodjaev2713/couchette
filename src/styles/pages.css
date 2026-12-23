@@ -70,6 +70,7 @@ body:not(.is-home, .is-missing) .top {
   color: #fff;
 }
 .room-two .punch {
+  --paper: var(--lacquer);
   background: var(--lacquer);
 }
 .room table,

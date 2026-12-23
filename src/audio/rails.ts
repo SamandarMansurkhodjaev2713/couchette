@@ -44,6 +44,24 @@ export class Rails {
     if (this.on) this.knock(0, 0.5, 1900, 0.014);
   }
 
+  /** A hundred little flaps falling from left to right. */
+  flaps(): void {
+    if (!this.on) return;
+    for (let i = 0; i < 26; i++)
+      this.knock(
+        i * 0.019 + Math.random() * 0.02,
+        0.09 + Math.random() * 0.08,
+        900 + Math.random() * 900,
+        0.008,
+      );
+  }
+
+  /** Stiff paper giving way along a crease. */
+  paper(): void {
+    if (!this.on) return;
+    [0, 0.09, 0.17, 0.26].forEach((d, i) => this.knock(d, 0.16, 420 + i * 90, 0.02));
+  }
+
   punch(): void {
     if (!this.on) return;
     this.knock(0, 0.7, 240, 0.03);

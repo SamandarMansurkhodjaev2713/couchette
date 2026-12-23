@@ -8,14 +8,15 @@ import {
   ExtrudeGeometry,
   GLSL3,
   HemisphereLight,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
+  Quaternion,
   Scene,
   ShaderMaterial,
   Shape,
@@ -23,20 +24,25 @@ import {
   SpotLight,
   Vector3,
   type Material,
-  type Texture,
 } from 'three';
 import { NOISE } from './glsl';
 import { random } from './passing';
-import { Path } from './path';
-import { Consist, POOL_HEAD, type TrainParts } from './train';
+import { dressing, drifts, icicles, railing } from './masonry';
+import { Path, type Spot } from './path';
+import { spruce } from './spruce';
+import type { Job } from './slices';
+import type { StoneMaps } from './stone';
+import { Consist, POOL_HEAD, sheen, type TrainParts } from './train';
 import {
   clamp,
   lerp,
+  MIST,
   noiseField,
   outsideUniforms,
   ribbon,
   snowMaterial,
   step3,
+  terrain,
   track,
   type OutsideUniforms,
 } from './valley';
@@ -46,6 +52,10 @@ const SPAN = 20;
 const PIER = 5.2;
 const DEEP = -62;
 const DECK = 0;
+const SPRING = -14.5;
+const HALF = 2.35;
+const TURN = 0.3;
+const STEPS = 150;
 
 /** 03:00. The viaduct bends into the mountain; the train crosses it and is gone. */
 export class Pass {
@@ -56,15 +66,22 @@ export class Pass {
   private readonly portal: number;
   private readonly u: OutsideUniforms;
   private readonly beam = new SpotLight('#ffe6be', 900, 160, 0.42, 0.8, 1.35);
+  private readonly pts: [number, number][] = [];
+  private moon: DirectionalLight | null = null;
   private s = 0;
+  private readonly from = new Vector3();
+  private readonly aim = new Vector3();
+  private readonly to = new Vector3();
+  private readonly at: Spot = { x: 0, z: 0, a: 0 };
 
-  constructor(parts: TrainParts, env: Texture, sprites: Texture, few: boolean) {
-    this.scene.environment = env;
-    this.scene.environmentIntensity = 0.7;
+  private constructor(
+    parts: TrainParts,
+    private readonly stone: StoneMaps,
+  ) {
     // straight inside the mountain, then a constant curve back over the gorge
-    const a0 = 0.3;
-    const pts: [number, number][] = [];
-    const steps = 150;
+    const a0 = TURN;
+    const { pts } = this;
+    const steps = STEPS;
     for (let i = steps; i > 0; i--) {
       const t = i * 4;
       const th = t / RADIUS;
@@ -80,38 +97,80 @@ export class Pass {
     for (let i = 0; i <= 100; i++) pts.push([i * 4 * Math.cos(a0), -i * 4 * Math.sin(a0)]);
     this.path = new Path(pts);
     this.portal = steps * 4;
-    this.train = new Consist(parts, false);
+    this.train = new Consist(parts, true);
     this.u = outsideUniforms(this.train, DECK);
     this.u.uGlow.value = 1.25;
     this.scene.add(this.train.group);
+  }
 
+  static *build(parts: TrainParts, maps: StoneMaps, few: boolean): Job<Pass> {
+    const p = new Pass(parts, maps);
+    yield* p.raise(few);
+    return p;
+  }
+
+  private *raise(few: boolean): Job<void> {
+    const { pts, path, portal } = this;
+    const [a0, steps] = [TURN, STEPS];
     const len = 420;
-    this.scene.add(new Mesh(this.arches(len), this.masonry()));
+    const site = {
+      path,
+      portal,
+      length: len,
+      span: SPAN,
+      pier: PIER,
+      deep: DEEP,
+      spring: SPRING,
+      half: HALF,
+      few,
+    };
+    const stone = this.masonry();
+    /** stands in the moonlight and throws a shadow across the gorge */
+    const solid = (o: Mesh): Mesh => {
+      o.castShadow = o.receiveShadow = true;
+      this.scene.add(o);
+      return o;
+    };
+    solid(new Mesh(yield* this.arches(len), stone));
+    const cut = yield* dressing(site);
+    solid(new Mesh(cut.rubble, stone));
+    solid(new Mesh(cut.dressed, this.masonry('DRESSED')));
+    this.scene.add(
+      new Mesh(yield* railing(site), new MeshLambertMaterial({ color: '#1b2425' })),
+      new Mesh(yield* icicles(site), new MeshLambertMaterial({ color: '#a9c6c9' })),
+    );
+    yield;
     const cap = new MeshLambertMaterial({ color: '#cfdcdc', side: DoubleSide });
     cap.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPool;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool=position;');
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vPool;attribute float aShade;varying float vShade;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvPool=position;vShade=aShade;',
+        );
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${POOL_HEAD}`)
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying float vShade;${NOISE}${POOL_HEAD}${MIST}`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\ndiffuseColor.rgb*=.80+.30*n2(vPool.xz*2.3+vPool.y*3.);',
+        )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*pools(vPool);\n#include <opaque_fragment>',
+          'outgoingLight+=diffuseColor.rgb*pools(vPool)*.95*(1.-vShade);outgoingLight=mist(outgoingLight,vPool,length(vViewPosition));\n#include <opaque_fragment>',
         );
     };
     const deck = new Path(pts.slice(steps - len / 4, steps + 2));
-    const parapet = cap.clone();
-    parapet.color.set('#6f7a76');
-    parapet.onBeforeCompile = cap.onBeforeCompile;
-    this.scene.add(new Mesh(ribbon(deck, -2.3, 2.3, -0.42, 0, 2), cap));
-    for (const s of [-1, 1]) {
-      this.scene.add(new Mesh(ribbon(deck, s * 2.55 - 0.3, s * 2.55 + 0.3, 0.62, 0.12, 2), cap));
-      this.scene.add(
-        new Mesh(ribbon(deck, s * 2.55 - 0.24, s * 2.55 + 0.24, 0.52, 1.3, 2), parapet),
-      );
-    }
-    this.scene.add(track([new Path(pts.slice(0, steps + 30))], DECK, this.u));
+    solid(new Mesh(ribbon(deck, -2.3, 2.3, -0.42, 0, 2), cap));
+    solid(new Mesh(yield* drifts(site), cap));
+    yield;
+    this.scene.add(track([new Path(pts.slice(0, steps + 30))], DECK, this.u, undefined, true));
 
     const n = noiseField(33);
     const dir = [Math.cos(a0), -Math.sin(a0)] as const;
@@ -128,30 +187,21 @@ export class Pass {
         cliff,
       );
       // a notch for the portal
-      const notch = step3(9, 5, Math.abs(w)) * step3(22, 14, q);
+      const notch = step3(7.6, 6, Math.abs(w)) * step3(15, 9, q);
       if (q > -6) h = lerp(h, Math.min(h, -1.2), notch);
       return h;
     };
-    const g = new BufferGeometry();
+    yield;
     const [X0, X1, Z0, Z1, cell] = [-460, 420, -620, 190, few ? 6.5 : 4.4];
-    const nx = Math.round((X1 - X0) / cell);
-    const nz = Math.round((Z1 - Z0) / cell);
-    const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
-    const idx: number[] = [];
-    for (let j = 0; j <= nz; j++)
-      for (let i = 0; i <= nx; i++) {
-        const x = X0 + i * cell;
-        const z = Z0 + j * cell;
-        pos.set([x, height(x, z), z], (j * (nx + 1) + i) * 3);
-        if (i < nx && j < nz) {
-          const a = j * (nx + 1) + i;
-          idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
-        }
-      }
-    g.setAttribute('position', new BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    this.scene.add(new Mesh(g, snowMaterial(this.u, true)));
+    const g = yield* terrain(
+      Math.round((X1 - X0) / cell),
+      Math.round((Z1 - Z0) / cell),
+      (i) => X0 + i * cell,
+      (j) => Z0 + j * cell,
+      height,
+    );
+    yield;
+    solid(new Mesh(g, snowMaterial(this.u, true)));
 
     // portal: a stone face with a ring of voussoirs and a black mouth
     const face = new Shape();
@@ -166,13 +216,17 @@ export class Pass {
     face.lineTo(-2.9, 3.1);
     face.lineTo(-2.9, -3);
     const stand = (o: Mesh, q: number): Mesh => {
+      o.receiveShadow = true;
       o.position.set(dir[0] * q, 0, dir[1] * q);
       o.rotation.y = a0 - Math.PI / 2;
       return o;
     };
     this.scene.add(
       stand(
-        new Mesh(new ExtrudeGeometry(face, { depth: 16, bevelEnabled: false }), this.masonry(true)),
+        new Mesh(
+          new ExtrudeGeometry(face, { depth: 16, bevelEnabled: false }),
+          this.masonry('MOUTH'),
+        ),
         12,
       ),
     );
@@ -196,7 +250,7 @@ export class Pass {
             bevelThickness: 0.08,
             bevelSegments: 2,
           }),
-          this.masonry(true),
+          this.masonry('MOUTH'),
         ),
         -4.6,
       ),
@@ -228,12 +282,26 @@ export class Pass {
     );
     this.scene.add(stand(mouth, 11));
 
-    this.scene.add(this.trees(sprites, height, few));
-    const moon = new DirectionalLight('#cfe9e6', 2.7);
-    moon.position.set(260, 520, -430);
+    yield;
+    yield* this.trees(height, few);
+    // the moon stands over the left shoulder and rakes along the wall: every stone has a side for it
+    const moon = new DirectionalLight('#cfe9e6', 2.5);
+    moon.target.position.set(-110, -20, 10);
+    moon.position.set(-420, 580, 700).multiplyScalar(0.62).add(moon.target.position);
+    moon.castShadow = true;
+    const c = moon.shadow.camera;
+    [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-260, 260, 190, -190, 20, 1300];
+    moon.shadow.mapSize.set(few ? 1024 : 2560, few ? 768 : 1880);
+    moon.shadow.normalBias = few ? 0.7 : 0.3;
+    moon.shadow.radius = 1.5;
+    // nothing that throws a shadow here ever moves, so the map is drawn once
+    moon.shadow.autoUpdate = false;
+    moon.shadow.needsUpdate = true;
+    this.moon = moon;
     this.scene.add(
       moon,
-      new HemisphereLight('#4c7c84', '#142c2e', 0.34),
+      moon.target,
+      new HemisphereLight('#4c7c84', '#142c2e', 0.4),
       this.beam,
       this.beam.target,
     );
@@ -254,6 +322,10 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     sky.frustumCulled = false;
     this.scene.add(sky);
     this.reset();
+    // only the beam of the headlamp moves
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((o) => (o.matrixAutoUpdate = false));
+    this.beam.matrixAutoUpdate = this.beam.target.matrixAutoUpdate = true;
   }
 
   /** Puts the engine where the shot starts: already on the viaduct, some way from the mouth. */
@@ -271,6 +343,7 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     if (!still) this.s += 15 * dt;
     // the shot never runs dry: after the last carriage a new train follows a little later
     if (this.s > this.portal + Consist.length + 120) this.s = this.portal - 330;
+    sheen.value = 1.15;
     this.train.place(this.path, this.s, DECK);
     const h = this.train.head;
     this.u.uHeadP.value.set(h.x, 2.6, h.z);
@@ -279,21 +352,24 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     this.beam.target.position.set(h.x + Math.cos(h.a) * 40, 2, h.z - Math.sin(h.a) * 40);
     this.beam.intensity = 900 * clamp((this.portal - 4 - this.s) / 30);
     const cam = this.camera;
-    const from = tall
-      ? new Vector3(-46 + k * 8, 12, 92 - k * 8)
-      : new Vector3(-64 + k * 10, 15 - k * 2, 122 - k * 8);
-    const aim = tall ? new Vector3(-12, -17, 6) : new Vector3(-17 + k * 3, -10, 14);
+    const { from, aim, to, at } = this;
+    if (tall) from.set(-64 + k * 8, 8, 142 - k * 10);
+    else from.set(-72 + k * 11, 9 - k * 2, 138 - k * 9);
+    if (tall) aim.set(-27, -56, 8);
+    else aim.set(-19 + k * 3, -9, 12);
     // the last move goes along the rails and into the mouth
     const q = into * into * (3 - 2 * into);
-    const m = this.path.at(this.portal - lerp(70, -7, q));
-    cam.position.lerpVectors(from, new Vector3(m.x, 4.6, m.z), clamp(q * 1.35));
-    const t = this.path.at(this.portal + 20);
-    cam.lookAt(aim.lerp(new Vector3(t.x, 3.6, t.z), clamp(q * 1.6)));
+    this.path.at(this.portal - lerp(70, -7, q), at);
+    cam.position.lerpVectors(from, to.set(at.x, 4.6, at.z), clamp(q * 1.35));
+    this.path.at(this.portal + 20, at);
+    cam.lookAt(aim.lerp(to.set(at.x, 3.6, at.z), clamp(q * 1.6)));
   }
 
   dispose(): void {
     this.train.dispose();
     this.beam.dispose();
+    this.moon?.dispose();
+    this.stone.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       (o.geometry as BufferGeometry).dispose();
@@ -302,10 +378,12 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
   }
 
   /** The viaduct, built slice by slice so that every slice can follow the bend of the line. */
-  private arches(len: number): BufferGeometry {
-    const [spring, top, half] = [-14.5, -0.5, 2.35];
+  private *arches(len: number): Job<BufferGeometry> {
+    const [spring, top, half, N] = [SPRING, -0.5, HALF, 48];
     const pos: number[] = [];
     const uv: number[] = [];
+    /** vertices of the vaults, whose normals point at the axis of the arch so that no facet shows */
+    const round = new Map<number, [number, number, number]>();
     // s runs back along the line from the portal, o is the distance from its middle
     const quad = (c: [number, number, number][], t: [number, number][]): void => {
       for (const i of [0, 1, 2, 0, 2, 3]) {
@@ -315,7 +393,12 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
         uv.push(...(t[i] ?? [0, 0]));
       }
     };
-    const slice = (a: number, ya: number, b: number, yb: number, run: number): void => {
+    const slice = (
+      [a, ya]: [number, number],
+      [b, yb]: [number, number],
+      run: number,
+      axis?: number,
+    ): void => {
       for (const o of [-half, half])
         quad(
           [
@@ -332,7 +415,15 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
           ],
         );
       const r = Math.hypot(b - a, yb - ya);
-      if (ya > DEEP)
+      if (ya > DEEP) {
+        const first = pos.length / 3;
+        if (axis !== undefined)
+          [a, b, b, a, b, a].forEach((_, i) => {
+            const s = i === 0 || i === 3 || i === 5 ? a : b;
+            const y = s === a ? ya : yb;
+            const t = this.path.at(this.portal + s).a;
+            round.set(first + i, [(axis - s) * Math.cos(t), spring - y, (s - axis) * Math.sin(t)]);
+          });
         quad(
           [
             [a, ya, -half],
@@ -347,6 +438,7 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
             [4.7, run],
           ],
         );
+      }
     };
     const flank = (s: number): void =>
       quad(
@@ -364,57 +456,69 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
         ],
       );
     for (let x = 0; x > -len; x -= SPAN + PIER) {
-      for (const k of [0, 1]) slice(x - (k * PIER) / 2, DEEP, x - ((k + 1) * PIER) / 2, DEEP, 0);
+      yield;
+      for (const k of [0, 1])
+        slice([x - (k * PIER) / 2, DEEP], [x - ((k + 1) * PIER) / 2, DEEP], 0);
       flank(x - PIER);
       const at = (k: number): [number, number] => [
-        x - PIER - SPAN / 2 + (Math.cos((k / 20) * Math.PI) * SPAN) / 2,
-        spring + (Math.sin((k / 20) * Math.PI) * SPAN) / 2,
+        x - PIER - SPAN / 2 + (Math.cos((k / N) * Math.PI) * SPAN) / 2,
+        spring + (Math.sin((k / N) * Math.PI) * SPAN) / 2,
       ];
-      for (let k = 0; k < 20; k++) slice(...at(k), ...at(k + 1), k * 1.57);
+      for (let k = 0; k < N; k++) slice(at(k), at(k + 1), (k * 31.4) / N, x - PIER - SPAN / 2);
       flank(x - PIER - SPAN);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     g.computeVertexNormals();
+    const nor = g.getAttribute('normal') as BufferAttribute;
+    const v = new Vector3();
+    for (const [i, [x, y, z]] of round) {
+      v.set(x, y, z).normalize();
+      // keep the side the triangle faces, the shader turns the normal by it
+      if (v.x * nor.getX(i) + v.y * nor.getY(i) + v.z * nor.getZ(i) < 0) v.negate();
+      nor.setXYZ(i, v.x, v.y, v.z);
+    }
     return g;
   }
 
-  /** Coursed rubble. `mouth` is for the portal, where the drawing has the crown of the arch at a known height. */
-  private masonry(mouth = false): MeshLambertMaterial {
+  /** Coursed rubble, or smooth-cut blocks. MOUTH is for the portal, where the drawing has the crown of the arch at a known height. */
+  private masonry(kind: 'WALL' | 'DRESSED' | 'MOUTH' = 'WALL'): MeshLambertMaterial {
     const m = new MeshLambertMaterial({ color: '#77817c', side: DoubleSide });
-    m.defines = { USE_UV: '', ...(mouth ? { MOUTH: 1 } : {}) };
+    m.defines = { USE_UV: '', [kind]: 1 };
+    const { tone, relief, tile } = this.stone;
+    const maps = { uTone: { value: tone }, uRelief: { value: relief }, uTile: { value: tile } };
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.u);
+      Object.assign(s.uniforms, this.u, maps);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPool,vWN;varying vec2 vS;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vPool,vWN;varying vec2 vS;attribute vec4 aEdge;attribute float aOwn;varying vec4 vEdge;varying float vOwn;',
+        )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvPool=(modelMatrix*vec4(position,1.)).xyz;vWN=mat3(modelMatrix)*normal;vS=uv;',
+          '#include <begin_vertex>\nvPool=(modelMatrix*vec4(position,1.)).xyz;vWN=mat3(modelMatrix)*normal;vS=uv;vEdge=aEdge;vOwn=aOwn;',
         );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-varying vec2 vS;varying vec3 vWN;${NOISE}${POOL_HEAD}
-// height of a stone face above its joint. Four courses share 1.9 m unevenly, stones are cut to what the quarry gave.
-vec4 stones(vec2 p){float y=p.y/1.9+.03*n2(p*.7),b=floor(y),f=y-b,lo=0.,hi=.31;float k=0.;
- if(f>.31){lo=.31;hi=.50;k=1.;}if(f>.50){lo=.50;hi=.77;k=2.;}if(f>.77){lo=.77;hi=1.;k=3.;}
- float row=b*4.+k,h=(hi-lo)*1.9,v=(f-lo)/(hi-lo),len=.55+.75*h11(row*1.7);
- float x=p.x/len+h11(row)*7.;float i=floor(x),u=x-i;float cut=.5+.32*(h21(vec2(i,row))-.5);u+=(cut-.5)*.6*sin(3.1416*u);
- float jo=min(min(u,1.-u)*len,min(v,1.-v)*h);jo+=.030*(n2(p*7.)-.5);return vec4(jo,h21(vec2(i,row+3.)),v,h);}
-float relief(vec2 p){vec4 s=stones(p);return smoothstep(.0,.05,s.x)*(.06+.03*s.y)+.045*n2(p*4.+s.y*30.)+.02*n2(p*15.)+.008*n2(p*46.);}`,
+varying vec2 vS;varying vec3 vWN;varying vec4 vEdge;varying float vOwn;uniform sampler2D uTone,uRelief;uniform vec2 uTile;${NOISE}${POOL_HEAD}${MIST}`,
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
- vec4 st=stones(vS);float far=clamp(max(fwidth(vS.x),fwidth(vS.y))*9.,0.,1.);
- vec3 tint=mix(vec3(.80,.90,.88),vec3(1.10,1.0,.86),st.y);
- float mort=mix(smoothstep(.004,.03,st.x),.9,far);
- diffuseColor.rgb*=tint*mix(.45+.75*st.y,.8,far)*mix(.34,1.,mort)*(.62+.55*fbm(vS*1.3))*(.8+.4*mix(n2(vS*19.),.5,far));
- // water stains under the parapet, moss and dark towards the foot
- float run=n2(vec2(vS.x*2.3,vS.y*.12));diffuseColor.rgb*=1.-.45*smoothstep(.45,.85,run)*smoothstep(-20.,0.,vS.y);
- diffuseColor.rgb*=mix(.36,1.,smoothstep(-58.,-10.,vS.y));
+ #ifdef DRESSED
+ vec4 st=texture(uTone,vS/uTile*.31+.37);vec3 tone=mix(vec3(.62),st.rgb*st.rgb,.5)*(.52+.84*vOwn)*(.80+.30*smoothstep(.0,.5,vEdge.y));st.a=0.;
+ // an open joint round every block, as wide as it is and never thinner than the picture can show
+ vec2 je=min(vEdge.xy,vEdge.zw-vEdge.xy);float jw=fwidth(vS.x)+fwidth(vS.y);float jo=1.-smoothstep(.012,.05+jw*.8,min(je.x,je.y));tone*=1.-jo*.85*(.07/(.07+jw*.35));
+ #else
+ vec4 st=texture(uTone,vS/uTile);vec3 tone=st.rgb*st.rgb;
+ #endif
+ // a wall this long is never one colour: seasons of quarrying, damp, moss towards the foot
+ diffuseColor.rgb*=tone*1.55*(.66+.62*fbm(vS*.16))*(.86+.28*n2(vS*.9));
+ float run=n2(vec2(vS.x*.9,vS.y*.05))*.6+.4*n2(vec2(vS.x*3.1,vS.y*.11));diffuseColor.rgb*=1.-.34*smoothstep(.52,.8,run)*smoothstep(-22.,0.,vS.y);
+ diffuseColor.rgb*=mix(.40,1.,smoothstep(-58.,-10.,vS.y));
  #ifdef MOUTH
  // a century of smoke: thickest over the crown, thinning upwards
  float up=vS.y-3.1;float r=length(vec2(vS.x,max(up,0.)));float soot=smoothstep(4.8,.2,r-2.9)*smoothstep(-2.6,1.2,up)*(.7+.5*fbm(vec2(vS.x*1.1,vS.y*.35)));
@@ -423,83 +527,95 @@ float relief(vec2 p){vec4 s=stones(p);return smoothstep(.0,.05,s.x)*(.06+.03*s.y
  float ice=smoothstep(.60,.78,n2(vec2(vS.x*3.1,vS.y*.20+4.)))*smoothstep(5.8,3.6,abs(vS.x))*step(2.9,abs(vS.x))*smoothstep(5.,1.,vS.y);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.60,.62),ice*.75);
  #endif
- // snow stays where a stone sticks out, in the joints below it, and on everything that faces up
- float ledge=smoothstep(.70,.98,st.z+.25*(n2(vS*6.)-.5))*smoothstep(.50,.72,n2(vS*vec2(.8,1.7)+9.))*(1.-far);
+ // snow stays on the shoulders of the stones where the wind left it, and on everything that faces up
+ vec3 wn=normalize(vWN);float ledge=st.a*smoothstep(.50,.74,fbm(vS*vec2(.21,.34)+9.));
  #ifdef MOUTH
- ledge*=smoothstep(.7,.9,abs(dot(normalize(vWN).xz,vec2(.9553,-.2955))));
+ ledge*=smoothstep(.7,.9,abs(dot(wn.xz,vec2(.9553,-.2955))));float top_=smoothstep(.55,.8,wn.y);
+ #else
+ float top_=smoothstep(.55,.8,abs(wn.y))*step(vS.y,1.); // the vaults never see snow
  #endif
- ledge=max(ledge,smoothstep(.55,.8,normalize(vWN).y*sign(normalize(vWN).y)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.76,.77),ledge*.85);`,
+ ledge=max(ledge*.8,top_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.76,.77),ledge*.88);`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
- {float e=.012;float h0=relief(vS);vec2 g=vec2(relief(vS+vec2(e,0.))-h0,relief(vS+vec2(0.,e))-h0)/e*(1.-far);
+ #ifndef DRESSED
+ {vec3 rn=texture(uRelief,vS/uTile).xyz*2.-1.;vec2 g=-rn.xy/max(rn.z,.2);
  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec2 ux=dFdx(vS),uy=dFdy(vS);float det=ux.x*uy.y-ux.y*uy.x;
  vec3 T=(dx*uy.y-dy*ux.y)/(abs(det)<1e-9?1e-9:det),B=(dy*ux.x-dx*uy.x)/(abs(det)<1e-9?1e-9:det);
- normal=normalize(normal-(g.x*T/max(dot(T,T),.05)+g.y*B/max(dot(B,B),.05))*.75);}`,
+ normal=normalize(normal-(g.x*T/max(dot(T,T),.05)+g.y*B/max(dot(B,B),.05))*.9);}
+ #endif`,
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*pools(vPool)*.55;\n#ifdef MOUTH\n{float q=dot(vPool.xz,vec2(.9553,-.2955));outgoingLight*=exp(-max(0.,q+3.4)*.34);}\n#endif\n#include <opaque_fragment>',
+          'outgoingLight+=diffuseColor.rgb*pools(vPool)*mix(.05,.5,smoothstep(.5,.9,abs(normalize(vWN).y))*step(vS.y,1.));\n#ifdef MOUTH\n{float q=dot(vPool.xz,vec2(.9553,-.2955));outgoingLight*=exp(-max(0.,q+3.4)*.34);}\n#else\noutgoingLight=mist(outgoingLight,vPool,length(vViewPosition));\n#endif\n#include <opaque_fragment>',
         );
     };
     return m;
   }
 
-  private trees(map: Texture, height: (x: number, z: number) => number, few: boolean): Mesh {
+  /** Grown trees, each with its own shape, snow and shadow; the nearest are drawn branch by branch. */
+  private *trees(height: (x: number, z: number) => number, few: boolean): Job<void> {
     const r = random(303);
-    const rows: [number, number, number, number, number][] = [];
-    const eye = [-50, 60] as const;
-    for (let i = 0; i < 9000 && rows.length < (few ? 260 : 620); i++) {
+    const lam = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    lam.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.u);
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPool;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvPool=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;',
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>\n${NOISE}${POOL_HEAD}${MIST}`)
+        .replace(
+          '#include <opaque_fragment>',
+          'outgoingLight+=diffuseColor.rgb*pools(vPool)*.6;outgoingLight=mist(outgoingLight,vPool,length(vViewPosition));\n#include <opaque_fragment>',
+        );
+    };
+    const eye = [-60, 110] as const;
+    const line = [0, 60, 120, 200, 300].map((s) => this.path.at(this.portal - s));
+    const goal = few ? 420 : 1100;
+    const close = few ? 40 : 130;
+    yield;
+    const far = new InstancedMesh(spruce(few ? 12 : 15, 9, 1, 0.6), lam, goal);
+    yield;
+    const near = new InstancedMesh(spruce(few ? 20 : 30, 5, 3, 1.15), lam, close);
+    const m = new Matrix4();
+    const up = new Vector3(0, 1, 0);
+    const spin = new Quaternion();
+    const at = new Vector3();
+    const size = new Vector3();
+    let [a, b] = [0, 0];
+    for (let i = 0; i < 24000 && a < goal; i++) {
+      if (i % 24 === 0) yield;
       const x = -430 + r() * 800;
-      const z = -520 + r() * 640;
+      const z = -520 + r() * 660;
       const h = height(x, z);
       const steep = Math.hypot(height(x + 5, z) - h, height(x, z + 5) - h) / 5;
-      if (steep > 1.05 || h > 210) continue;
-      const near = Math.min(
-        ...[0, 60, 120, 200, 300].map((s) => {
-          const p = this.path.at(this.portal - s);
-          return Math.hypot(p.x - x, p.z - z);
-        }),
+      if (steep > 0.95 || h > 210) continue;
+      if (Math.min(...line.map((p) => Math.hypot(p.x - x, p.z - z))) < 16 && h > -34) continue;
+      const away = Math.hypot(x - eye[0], z - eye[1]);
+      // nothing may stand in the way of the camera, and no tree is good enough to be looked at from ten metres
+      const lane = clamp((x + 60) / 65) * (z > 0 ? 1 : 0.6);
+      if (away < 60 || (h > -30 && z > 110 - lane * 105 && x > -60)) continue;
+      const tall = 11 + r() * 15;
+      const fine = away < 210 && b < close;
+      (fine ? near : far).setMatrixAt(
+        fine ? b++ : a++,
+        m.compose(
+          at.set(x, h - 0.5, z),
+          spin.setFromAxisAngle(up, r() * 6.28),
+          size.set(tall * 1.05, tall * (0.95 + r() * 0.3), tall * 1.05),
+        ),
       );
-      if (near < 16 && h > -34) continue;
-      rows.push([x, h, z, Math.floor(r() * 6), 0.7 + r() * 0.5]);
     }
-    rows.sort(
-      (a, b) => Math.hypot(b[0] - eye[0], b[2] - eye[1]) - Math.hypot(a[0] - eye[0], a[2] - eye[1]),
-    );
-    const g = new InstancedBufferGeometry();
-    const q = new PlaneGeometry(1, 1);
-    g.index = q.index;
-    g.setAttribute('position', q.getAttribute('position'));
-    g.setAttribute('uv', q.getAttribute('uv'));
-    g.setAttribute(
-      'aAt',
-      new InstancedBufferAttribute(new Float32Array(rows.flatMap((o) => o.slice(0, 4))), 4),
-    );
-    g.setAttribute(
-      'aSize',
-      new InstancedBufferAttribute(new Float32Array(rows.map((o) => o[4])), 1),
-    );
-    g.instanceCount = rows.length;
-    const m = new Mesh(
-      g,
-      new ShaderMaterial({
-        glslVersion: GLSL3,
-        transparent: true,
-        premultipliedAlpha: true,
-        depthWrite: false,
-        uniforms: { uMap: { value: map } },
-        vertexShader: `in vec4 aAt;in float aSize;out vec2 v;flat out float k;out float fog;
-void main(){vec3 c=aAt.xyz-vec3(0.,1.2,0.);vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));
-vec3 p=c+r*position.x*12.*aSize+vec3(0.,(position.y+.5)*24.*aSize-.4*aSize,0.);v=uv;k=aAt.w;vec4 e=viewMatrix*vec4(p,1.);fog=-e.z;gl_Position=projectionMatrix*e;}`,
-        fragmentShader: `precision highp float;in vec2 v;flat in float k;in float fog;out vec4 o;uniform sampler2D uMap;
-void main(){vec4 t=texture(uMap,(vec2(k,1.)+vec2(v.x,clamp(v.y,.004,.996)))/vec2(8.,2.));if(t.a<.02)discard;
-vec3 c=t.rgb*vec3(.34,.50,.50)*.8;c=mix(c,vec3(.024,.056,.060),1.-exp(-fog*.0016));o=vec4(c*t.a,t.a);}`,
-      }),
-    );
-    m.frustumCulled = false;
-    m.renderOrder = 5;
-    return m;
+    far.count = a;
+    near.count = b;
+    for (const t of [far, near]) {
+      t.castShadow = t.receiveShadow = true;
+      t.frustumCulled = false;
+      this.scene.add(t);
+    }
   }
 }

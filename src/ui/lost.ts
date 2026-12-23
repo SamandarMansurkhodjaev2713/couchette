@@ -6,7 +6,7 @@ export async function lost(): Promise<void> {
   if (!chip()) return;
   const { Stage } = await import('../gl/stage');
   const tall = innerWidth / innerHeight < 0.8;
-  const s = new Stage({ canvas, tall, few: innerWidth < 760, still: calm.matches, intro: false });
+  const s = new Stage({ canvas, tall, few: innerWidth < 760, still: calm.matches, intro: 'none' });
   s.lonely = true;
   const fit = (): void => s.resize(innerWidth, innerHeight);
   fit();

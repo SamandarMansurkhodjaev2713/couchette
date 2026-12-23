@@ -4,19 +4,21 @@ import type { Stage } from '../gl/stage';
 import { choice, choose, watch } from '../state/choice';
 import { euro, free, iso, KINDS, nice, plus, price, today } from '../state/nights';
 import { once } from '../state/store';
-import { chip, $, $$, calm, clamp, copy, ease, lang } from './dom';
+import { chip, $, $$, calm, clamp, copy, ease, lang, onSpeak, held } from './dom';
 
 const MINUTES = [21 * 60 + 4, 22 * 60 + 30, 24 * 60 + 15, 27 * 60, 29 * 60 + 50, 31 * 60 + 12];
 
+/** The page measured in screens: where every stop begins and where the footer covers the scene. */
+interface Ruler {
+  h: number;
+  tops: number[];
+  foot: number;
+}
 /** Scroll turns into time: whole numbers are stops, the way between two stops takes one screen. */
-function reading(stops: HTMLElement[]): number {
-  const h = innerHeight;
+function reading({ h, tops }: Ruler): number {
   const y = scrollY + h;
   let u = 0;
-  for (let i = 1; i < stops.length; i++) {
-    const top = stops[i]?.offsetTop ?? 0;
-    u += clamp((y - top) / h);
-  }
+  for (let i = 1; i < tops.length; i++) u += clamp((y - (tops[i] ?? 0)) / h);
   return u;
 }
 
@@ -47,7 +49,8 @@ export function night(): void {
   const stops = $$('.stop');
   const slips = stops.map((s) => $('.slip', s));
   const links = $$('[data-goto]');
-  const line = $('.line');
+  const train = $('.line-way');
+  const narrow = matchMedia('(max-width: 760px)');
   const clock = $('[data-clock]');
   const lampButton = $('[data-lamp]');
   const canvas = $<HTMLCanvasElement>('[data-stage]');
@@ -55,6 +58,16 @@ export function night(): void {
   let now = -1;
   let lampOn = false;
   prices();
+
+  // the page is measured when it changes shape, never while it moves
+  const rule: Ruler = { h: innerHeight, tops: [], foot: 0 };
+  const foot = $('.foot');
+  const measure = (): void => {
+    rule.h = innerHeight;
+    rule.tops = stops.map((s) => s.offsetTop);
+    rule.foot = foot.offsetTop;
+  };
+  measure();
 
   const jump = (i: number, focus: boolean): void => {
     const s = stops[i];
@@ -79,24 +92,34 @@ export function night(): void {
   // Papers wait below the ledge while their stop is far away; a Tab into one brings the night to it.
   slips.forEach((s, i) =>
     s.addEventListener('focusin', () => {
-      if (Math.abs(reading(stops) - i) > 0.2) jump(i, false);
+      if (Math.abs(reading(rule) - i) > 0.2) jump(i, false);
     }),
   );
 
+  const was = slips.map(() => -1);
+  let minute = -1;
+  let shown = -1;
   const read = (): number => {
-    const u = reading(stops);
-    slips.forEach((s, i) => {
-      const away = Math.abs(u - i);
-      const k = 1 - ease(0.05, 0.36, away);
-      s.style.setProperty('--k', k.toFixed(3));
-      s.classList.toggle('away', k <= 0);
-    });
+    const u = reading(rule);
+    if (u === shown) return u;
+    shown = u;
+    for (let i = 0; i < slips.length; i++) {
+      const k = Math.round((1 - ease(0.05, 0.36, Math.abs(u - i))) * 1000) / 1000;
+      const s = slips[i];
+      if (!s || k === was[i]) continue;
+      s.style.transform = `translateY(${((1 - k) * 104).toFixed(2)}%)`;
+      if (k <= 0 !== (was[i] === 0)) s.classList.toggle('away', k <= 0);
+      was[i] = k;
+    }
     const at = Math.min(4, Math.floor(u));
     const m = Math.round(
       (MINUTES[at] ?? 0) + ((MINUTES[at + 1] ?? 0) - (MINUTES[at] ?? 0)) * (u - at),
     );
-    clock.textContent = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    line.style.setProperty('--u', u.toFixed(4));
+    if (m !== minute) {
+      minute = m;
+      clock.textContent = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+    train.style.transform = `translateX(${(((u + (narrow.matches ? 0.5 : 0)) * 100) / 6).toFixed(2)}%)`;
     const j = Math.round(u);
     if (j !== now) {
       now = j;
@@ -111,10 +134,14 @@ export function night(): void {
     return u;
   };
 
+  const lampText = (): void => {
+    $('[data-lamp-text]').textContent =
+      (lampOn ? lampButton.dataset.on : lampButton.dataset.off) ?? '';
+  };
   const setLamp = (on: boolean): void => {
     lampOn = on;
     lampButton.setAttribute('aria-pressed', String(on));
-    $('[data-lamp-text]').textContent = (on ? lampButton.dataset.on : lampButton.dataset.off) ?? '';
+    lampText();
     if (stage) stage.lamp = on;
     rails.click();
     wake();
@@ -134,6 +161,12 @@ export function night(): void {
       wake();
     }),
   );
+  onSpeak(() => {
+    prices();
+    lampText();
+    $('[data-kind-line]').textContent = copy.kinds[choice().kind].line;
+    $('[data-kind-status]').textContent = '';
+  });
   const who = $<HTMLInputElement>('#who');
   who.value = choice().name;
   who.addEventListener('input', () => choose({ name: who.value }));
@@ -156,10 +189,10 @@ export function night(): void {
       wake();
     }
   };
-  const covered = (): boolean => $('.foot').getBoundingClientRect().top < 0;
+  const covered = (): boolean => rule.foot > 0 && scrollY > rule.foot;
+  const fold = $<HTMLDialogElement>('dialog.fold');
   const wake = (): void => {
-    if (!raf && !document.hidden && !$<HTMLDialogElement>('dialog.fold').open && !covered())
-      raf = requestAnimationFrame(tick);
+    if (!raf && !document.hidden && !fold.open && !covered()) raf = requestAnimationFrame(tick);
   };
   const nudge = (): void => {
     settled = 0;
@@ -171,11 +204,22 @@ export function night(): void {
     last = performance.now();
     wake();
   });
-  $<HTMLDialogElement>('dialog.fold').addEventListener('close', nudge);
+  fold.addEventListener('close', nudge);
+  new ResizeObserver(() => {
+    measure();
+    shown = -1;
+    nudge();
+  }).observe(document.body);
   read();
   const first = /^#stop-(\d)$/.exec(location.hash);
   if (first) requestAnimationFrame(() => jump(Number(first[1]), false));
 
+  // whoever is in a hurry before the scene is ready gets no arrival at all
+  let hasty = false;
+  const hurry = (): void => {
+    hasty = true;
+    stage?.skipIntro();
+  };
   const hand = (e: PointerEvent): void => {
     if (!stage) return;
     const x = (e.clientX / innerWidth) * 2 - 1;
@@ -188,7 +232,7 @@ export function night(): void {
   };
   addEventListener('pointermove', hand, { passive: true });
   addEventListener('pointerdown', (e) => {
-    stage?.skipIntro();
+    hurry();
     stage?.fog.lift();
     hand(e);
   });
@@ -205,7 +249,7 @@ export function night(): void {
   );
   addEventListener('touchend', () => stage?.fog.lift(), { passive: true });
   addEventListener('keydown', (e) => {
-    stage?.skipIntro();
+    hurry();
     if (
       e.metaKey ||
       e.ctrlKey ||
@@ -216,11 +260,11 @@ export function night(): void {
     if (e.code === 'KeyL') setLamp(!lampOn);
     if (e.code === 'KeyW') stage?.fog.clear();
   });
-  addEventListener('wheel', () => stage?.skipIntro(), { passive: true });
+  addEventListener('wheel', hurry, { passive: true });
 
   const giveUp = (): void => {
     document.documentElement.classList.add('flat');
-    document.documentElement.classList.remove('live');
+    document.documentElement.classList.remove('live', 'arriving');
     still(Math.max(0, now));
   };
   const start = async (): Promise<void> => {
@@ -228,14 +272,17 @@ export function night(): void {
     const tall = innerWidth / innerHeight < 0.8;
     const few = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
     const { Stage } = await import('../gl/stage');
-    const fresh = once('intro') && !first && scrollY < 40;
+    const root = document.documentElement;
+    const fresh = root.classList.contains('arriving') && !hasty && scrollY < 40;
+    once('intro');
     const s = new Stage({
       canvas,
       tall,
       few,
       still: calm.matches,
-      intro: fresh && !calm.matches,
+      intro: fresh && !calm.matches ? 'whole' : 'none',
       onJoint: (k) => rails.joint(k),
+      busy: held,
     });
     s.lamp = lampOn;
     s.kind = choice().kind;
@@ -247,11 +294,22 @@ export function night(): void {
     fit();
     await s.loadFirst();
     stage = s;
-    s.u = s.target = reading(stops);
+    s.u = s.target = reading(rule);
     last = performance.now();
     wake();
+    // first the drawn picture takes over from the still one, then the brakes come off
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => document.documentElement.classList.add('live')),
+      requestAnimationFrame(() => {
+        root.classList.add('live');
+        setTimeout(
+          () => {
+            s.depart();
+            if (fresh) $('.tick').classList.add('ticked');
+            root.classList.remove('arriving');
+          },
+          fresh ? 260 : 0,
+        );
+      }),
     );
     let w = innerWidth;
     addEventListener('resize', () => {
@@ -261,7 +319,7 @@ export function night(): void {
       fit();
     });
     void s.rest.then(() => {
-      document.documentElement.classList.add('whole');
+      root.classList.add('whole');
       nudge();
     });
   };

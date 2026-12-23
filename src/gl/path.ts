@@ -6,6 +6,8 @@ export interface Spot {
   a: number;
 }
 
+const ORIGIN = [0, 0] as const;
+
 export class Path {
   readonly length: number;
   private readonly at0: Float32Array;
@@ -19,7 +21,8 @@ export class Path {
     this.length = this.at0[pts.length - 1] ?? 0;
   }
 
-  at(s: number): Spot {
+  /** `into` lets the train ask sixty times per frame without leaving sixty objects behind. */
+  at(s: number, into: Spot = { x: 0, z: 0, a: 0 }): Spot {
     const { at0, pts } = this;
     let lo = 0;
     let hi = pts.length - 1;
@@ -28,16 +31,15 @@ export class Path {
       if ((at0[m] ?? 0) <= s) lo = m;
       else hi = m;
     }
-    const p = pts[lo] ?? [0, 0];
+    const p = pts[lo] ?? ORIGIN;
     const q = pts[hi] ?? p;
     const d = (at0[hi] ?? 0) - (at0[lo] ?? 0) || 1;
     // beyond either end the line simply runs on straight
     const k = (s - (at0[lo] ?? 0)) / d;
-    return {
-      x: p[0] + (q[0] - p[0]) * k,
-      z: p[1] + (q[1] - p[1]) * k,
-      a: Math.atan2(-(q[1] - p[1]), q[0] - p[0]),
-    };
+    into.x = p[0] + (q[0] - p[0]) * k;
+    into.z = p[1] + (q[1] - p[1]) * k;
+    into.a = Math.atan2(-(q[1] - p[1]), q[0] - p[0]);
+    return into;
   }
 }
 

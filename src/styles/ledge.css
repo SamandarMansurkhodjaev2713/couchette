@@ -110,10 +110,15 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
+.line-way {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .line-train {
   position: absolute;
   top: 21px;
-  left: calc(var(--u, 0) * 100% / 6 - 12px);
+  left: -12px;
   width: 52px;
   height: 20px;
   border-radius: 3px 9px 4px 3px;
@@ -190,7 +195,8 @@
   transform: translateY(-14px);
   background: #f8c6b5;
 }
-.ticket:active .ticket-paper {
+.ticket:active .ticket-paper,
+.ticket.struck .ticket-paper {
   --hole: 9px;
   transform: translateY(-10px);
 }

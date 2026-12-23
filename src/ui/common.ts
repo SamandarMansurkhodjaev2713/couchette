@@ -1,8 +1,9 @@
 import { rails } from '../audio/rails';
-import { fromAddress, watch } from '../state/choice';
+import { choice, fromAddress, watch, type Choice } from '../state/choice';
 import { euro, nice, price } from '../state/nights';
-import { save } from '../state/store';
-import { $, $$, calm, copy, lang } from './dom';
+import { $, $$, calm, copy, lang, onSpeak } from './dom';
+import { languages } from './lang';
+import { menu } from './menu';
 
 const DOOR = 420;
 
@@ -51,45 +52,20 @@ function door(): void {
   });
 }
 
-/** A paper timetable out of the seat pocket: it unfolds leaf by leaf and folds back the same way. */
-function menu(): void {
-  const d = $<HTMLDialogElement>('dialog.fold');
-  const open = $('[data-menu]');
-  open.setAttribute('role', 'button');
-  const show = (e: Event): void => {
-    e.preventDefault();
-    if (d.open) return;
-    d.showModal();
-    requestAnimationFrame(() => d.classList.add('open'));
-  };
-  open.addEventListener('click', show);
-  open.addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).key === ' ') show(e);
-  });
-  const close = (): void => {
-    d.classList.remove('open');
-    setTimeout(() => d.close(), calm.matches ? 0 : 380);
-  };
-  $('[data-menu-close]', d).addEventListener('click', close);
-  d.addEventListener('cancel', (e) => {
-    e.preventDefault();
-    close();
-  });
-  d.addEventListener('click', (e) => {
-    if (e.target === d) close();
-  });
-}
-
 /** The switch hangs in the header; on a phone it lives in the timetable, so there are two of them. */
 function sound(): void {
   const all = $$('[data-sound]');
+  let on = false;
+  const write = (): void =>
+    all.forEach((x) => {
+      x.setAttribute('aria-pressed', String(on));
+      x.textContent = (on ? x.dataset.on : x.dataset.off) ?? '';
+    });
+  onSpeak(write);
   all.forEach((b) =>
     b.addEventListener('click', () => {
-      const on = b.getAttribute('aria-pressed') !== 'true';
-      all.forEach((x) => {
-        x.setAttribute('aria-pressed', String(on));
-        x.textContent = (on ? x.dataset.on : x.dataset.off) ?? '';
-      });
+      on = !on;
+      write();
       if (on) void rails.start();
       else rails.stop();
     }),
@@ -99,12 +75,45 @@ function sound(): void {
 function ticket(): void {
   const t = document.querySelector<HTMLElement>('[data-ticket]');
   if (!t) return;
-  watch((c) => {
+  const write = (c: Readonly<Choice>): void => {
     $('[data-ticket-name]', t).textContent = c.name.trim() || copy.ticket.cta;
     $('[data-ticket-kind]', t).textContent = copy.kinds[c.kind].name;
     $('[data-ticket-price]', t).textContent =
       `${nice(c.day, lang, { day: 'numeric', month: 'short' })}, ${euro(price(c.day, c.kind), lang)}`;
+  };
+  watch(write);
+  onSpeak(() => write(choice()));
+}
+
+/** The pliers close: the hole stays open long enough to be seen, and the disc falls out of the paper. */
+function strike(e: HTMLElement): void {
+  const paper = e.querySelector<HTMLElement>('.ticket-paper') ?? e;
+  const b = paper.getBoundingClientRect();
+  const x = b.right - (paper === e ? 28 : 26);
+  const y = paper === e ? b.top + b.height / 2 : b.top + 26;
+  e.classList.add('struck');
+  setTimeout(() => e.classList.remove('struck'), 220);
+  rails.punch();
+  if (calm.matches) return;
+  const disc = document.createElement('i');
+  disc.className = 'chad';
+  disc.style.background = getComputedStyle(paper).backgroundColor;
+  disc.style.left = `${x}px`;
+  disc.style.top = `${y}px`;
+  document.body.append(disc);
+  const drift = (Math.random() - 0.5) * 46;
+  // free fall, seen edge on every half turn: 1.1 m/s² on this scale, because paper floats
+  const steps = [...Array(9).keys()].map((i) => {
+    const t = i / 8;
+    return {
+      transform: `translate(${(drift * t).toFixed(1)}px,${(230 * t * t - 34 * t).toFixed(1)}px) rotate(${(drift * 4 * t).toFixed(0)}deg) scaleY(${Math.cos(t * 9).toFixed(2)})`,
+      opacity: i === 8 ? 0 : 1,
+    };
   });
+  disc.animate(steps, { duration: 720 }).finished.then(
+    () => disc.remove(),
+    () => disc.remove(),
+  );
 }
 
 export function common(): void {
@@ -113,10 +122,16 @@ export function common(): void {
   menu();
   sound();
   ticket();
-  $$<HTMLAnchorElement>('[data-lang]').forEach((a) =>
-    a.addEventListener('click', () => save('lang', a.dataset.lang ?? 'en')),
-  );
+  languages();
+  const paper = (e: Event): HTMLElement | null =>
+    (e.target as Element).closest<HTMLElement>('.punch:not(:disabled), .ticket');
   document.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.punch, .ticket')) rails.punch();
+    const p = paper(e);
+    if (p && !e.button) strike(p);
+  });
+  // a key has no pointer to follow, the click it makes says so
+  document.addEventListener('click', (e) => {
+    const p = paper(e);
+    if (p && !e.detail) strike(p);
   });
 }

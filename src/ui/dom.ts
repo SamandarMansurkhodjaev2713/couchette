@@ -11,8 +11,16 @@ export const $$ = <T extends Element = HTMLElement>(
   from: ParentNode = document,
 ): T[] => [...from.querySelectorAll<T>(s)];
 
-export const lang: Lang = document.documentElement.lang === 'ru' ? 'ru' : 'en';
-export const copy: Copy = COPY[lang];
+/** Both change in place when the board turns over; whoever draws words of its own listens to `onSpeak`. */
+export let lang: Lang = document.documentElement.lang === 'ru' ? 'ru' : 'en';
+export let copy: Copy = COPY[lang];
+const heard = new Set<() => void>();
+export const onSpeak = (f: () => void): void => void heard.add(f);
+export function speak(to: Lang): void {
+  lang = to;
+  copy = COPY[to];
+  heard.forEach((f) => f());
+}
 export const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
 export const ease = (a: number, b: number, x: number): number => {
@@ -31,3 +39,8 @@ export function chip(): boolean {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
+
+/** While paper unfolds or flaps fall, nobody else may take the graphics card. */
+let taken = 0;
+export const hold = (ms: number): void => void (taken = Math.max(taken, performance.now() + ms));
+export const held = (): boolean => performance.now() < taken;

@@ -21,9 +21,9 @@ export const en: Copy = {
     note: 'From Zürich every evening at 21:04. From Trieste every evening at 20:48.',
     items: [
       ['home', 'The night', 'Ten hours and eight minutes'],
+      ['dining', 'Dining', 'Third carriage, until eleven'],
       ['compartments', 'Compartments', 'Seat, couchette, sleeper'],
       ['route', 'Route', '786 km and one mountain'],
-      ['dining', 'Dining', 'Third carriage, until eleven'],
       ['booking', 'Book a berth', 'From €49'],
     ],
   },
@@ -82,7 +82,7 @@ export const en: Copy = {
     go: 'Book a berth',
   },
   foot: {
-    line: 'One train, one night, both ways.',
+    line: 'The same train, from either end of the night.',
     week: 'This week',
     rows: [
       ['From Zürich', 'every evening, 21:04'],

@@ -17,14 +17,22 @@ void main(){vU=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(
 const FRAG = /* glsl */ `
 precision highp float;
 in vec2 vU;in vec3 vP;out vec4 o;
-uniform sampler2D uOut,uRef,uWipe;uniform vec2 uRes,uSize;uniform float uFog,uRefl,uLamp,uTime,uLod;uniform vec3 uEyeIn,uLampTint,uSky,uTwin;uniform vec3 uLampC[4];uniform vec4 uLampP[4];
+uniform sampler2D uOut,uRef,uWipe;uniform vec2 uRes,uSize;uniform float uTop,uFog,uRefl,uLamp,uTime,uLod;uniform vec3 uEyeIn,uLampTint,uSky,uTwin;uniform vec3 uLampC[4];uniform vec4 uLampP[4];
 ${NOISE}
 vec3 blur(vec2 s,float lod,float r){vec3 c=vec3(0);float a=h21(gl_FragCoord.xy)*6.283;
  for(int i=0;i<7;i++){float k=sqrt((float(i)+.5)/7.),t=a+float(i)*2.4;c+=textureLod(uOut,s+vec2(cos(t),sin(t)*uRes.x/uRes.y)*k*r,lod).rgb;}return c/7.;}
-// beads of water: position, size and slope of the nearest one
-vec3 beads(vec2 p,float cell,float dens,float seed){vec2 g=p/cell,i=floor(g),f=fract(g)-.5;float r=h21(i+seed);if(r>dens)return vec3(0);
- vec2 c=(h22(i+seed*2.)-.5)*.5;float R=(.10+.30*h21(i+seed+5.));vec2 d=(f-c)*vec2(1.,.86+.1*h21(i));float l=length(d);if(l>R)return vec3(0);
- float y=sqrt(1.-l*l/(R*R));return vec3(-d/R*(1.12-y*.6),smoothstep(R,R*.75,l));}
+// Drops of condensation. xy is the slope of the water, z how much of the pixel it covers, w its dark upper rim.
+// A drop hangs: it is flat at the top, full at the bottom, and never quite round.
+vec4 beads(vec2 p,float cell,float dens,float seed){vec2 g=p/cell,i=floor(g),f=fract(g)-.5;float r=h21(i+seed);if(r>dens)return vec4(0);
+ vec2 c=(h22(i+seed*2.)-.5)*.42;float R=(.12+.30*pow(h21(i+seed+5.),1.6))*(.84+.32*n2(f*5.+i*3.1));vec2 d=f-c;d.y*=d.y>0.?1.18:.90;d.x*=1.+.35*max(d.y,0.)/R;
+ float l=length(d);if(l>R)return vec4(0);float q=l/R,y=sqrt(1.-q*q);return vec4(-d/R*(1.15-y*.55),smoothstep(1.,.80,q),smoothstep(.55,1.,q)*smoothstep(-.3,.9,d.y/R));}
+// a drop that grew too heavy: it has run down a little, waits, and has left a clean wavering path with crumbs of water
+vec4 run(vec2 p,out float path){path=0.;float cw=.052,i=floor(p.x/cw);float r=h11(i*1.31+4.);if(r>.42)return vec4(0);
+ float x=p.x-(i+.3+.4*h11(i+9.))*cw+.0035*sin(p.y*31.+i*4.)*n1(p.y*9.+i)+.0012*sin(p.y*140.+i);
+ float top=uTop-.02-.25*h11(i+2.),creep=fract(uTime*.0045*(.4+r)+h11(i+31.));creep=floor(creep*9.)/9.+smoothstep(.0,.22,fract(creep*9.))/9.;
+ float head=top-.62*uSize.y*creep;float w=.0019+.0012*h11(i+7.);
+ if(p.y<top&&p.y>head){path=smoothstep(w,w*.55,abs(x));vec4 b=beads(vec2(x+.5*.0042,p.y*.8+i),.0042,.34,i+3.);b.xy+=vec2(-x/w*.35,0.)*path;return vec4(b.xy*max(b.z,path*.35),max(b.z,path*.35),b.w)*step(abs(x),w);}
+ vec2 d=vec2(x,(p.y-head)*(p.y>head?.55:1.))/(w*1.5);float l=length(d);if(l>1.)return vec4(0);return vec4(-d*(1.15-sqrt(1.-l*l)*.55),smoothstep(1.,.8,l),smoothstep(.6,1.,l)*step(0.,d.y));}
 void main(){
  vec2 s=gl_FragCoord.xy/uRes;vec2 px=1./vec2(768.,768.*uSize.y/uSize.x);
  float w=texture(uWipe,vU).r;
@@ -34,15 +42,19 @@ void main(){
  float film=uFog*(.70+.42*br)+smoothstep(.20,.0,edge+.10*(br-.5))*.62;film=clamp(film,0.,1.)*(1.-w*.985);
  // pushed water collects along the border of a stroke
  float rim=clamp(length(vec2(wx,wy))*1.5,0.,1.)*step(.02,uFog+.2);
- vec3 b=beads(vP.xy,.010,.16+.5*rim+.12*uFog,1.);if(b.z<=0.)b=beads(vP.xy,.0046,.13+.45*rim+.25*uFog*(1.-w),7.);
- vec2 off=b.xy*b.z*.085+vec2(wx,wy)*.012;
+ float cold=clamp(uFog*1.5+smoothstep(.26,.02,edge)*.8,0.,1.),path;vec4 b=run(vP.xy,path)*(1.-w);path*=1.-w;film*=1.-path*.86;
+ if(b.z<=0.)b=beads(vP.xy,.0125,(.07+.10*cold)*(1.-path)+.4*rim,1.);if(b.z<=0.)b=beads(vP.xy,.0062,.10+.16*cold+.45*rim,7.);if(b.z<=0.)b=beads(vP.xy,.0031,(.10+.42*cold)*(1.-w)+.4*rim,17.);
+ vec2 off=b.xy*b.z*.085+vec2(wx,wy)*.005;
  vec3 clear=textureLod(uOut,s+off*vec2(1.,uRes.x/uRes.y),b.z*1.2).rgb;
  vec3 soft=blur(s,uLod+3.,.030)*.62+blur(s,uLod+4.6,.075)*.38;
  // the film scatters whatever light falls on it, from both sides
  vec3 milk=uSky*.10+uLampTint*uLamp*.075+uTwin*.045+vec3(.004,.007,.0072);
  for(int i=0;i<4;i++){vec2 q=vP.xy-mix(uEyeIn.xy,uLampP[i].xy,uEyeIn.z/(uEyeIn.z-uLampP[i].z));milk+=uLampC[i]*.16*exp(-dot(q,q)*5.);}
  vec3 c=mix(clear,soft*.92+milk,film*(1.-b.z*.92));
- c+=b.z*(max(b.y,0.)*.20+.02)*(uSky*.35+uLampTint*uLamp*.16+uTwin*.25);
+ // each drop is a lens: a dark rim above, a gathered glint of the lamps below
+ vec3 lens=uSky*.35+uLampTint*uLamp*.16+uTwin*.25+vec3(.006,.010,.010);for(int i=0;i<4;i++)lens+=uLampC[i]*.10*exp(-abs(uLampP[i].x-vP.x)*.5);
+ c*=1.-.46*b.w*b.z*(1.-.6*uLamp);c+=b.z*(pow(max(b.y,0.),3.)*.9+.05)*lens;
+ {vec2 q=b.xy-vec2(.42,-.46);c+=b.z*uLampTint*uLamp*(.20*exp(-dot(q,q)*26.)+.018*(1.-b.w));}
  vec3 V=normalize(uEyeIn-vP);float F=.16+.80*pow(1.-abs(V.z),5.); // two panes, four surfaces
  vec3 r=texture(uRef,s+off*.4).rgb;
  c=c*(1.-F)+r*F*uRefl*(1.-film*.75);
@@ -59,6 +71,7 @@ export class Glass {
     uFog: IUniform<number>;
     uRefl: IUniform<number>;
     uLod: IUniform<number>;
+    uTop: IUniform<number>;
   };
 
   constructor(win: Vector4, wipe: Texture, shared: Record<string, IUniform>) {
@@ -73,6 +86,7 @@ export class Glass {
       uFog: { value: 0 },
       uRefl: { value: 1 },
       uLod: { value: 0 },
+      uTop: { value: win.z },
     };
     const g = new PlaneGeometry(w, h);
     g.translate(0, (win.y + win.z) / 2, -0.004);

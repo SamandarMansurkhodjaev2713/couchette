@@ -1,11 +1,14 @@
 import {
   AdditiveBlending,
   BufferAttribute,
+  BoxGeometry,
   BufferGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   Group,
   HemisphereLight,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -20,13 +23,14 @@ import {
   Vector3,
   type IUniform,
   type Material,
-  type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { NOISE } from './glsl';
 import { random } from './passing';
 import { lettering, Path } from './path';
-import { Consist, POOL_HEAD, type TrainParts } from './train';
+import type { Job } from './slices';
+import { spruce } from './spruce';
+import { Consist, POOL_HEAD, sheen, type TrainParts } from './train';
 
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
@@ -52,6 +56,65 @@ export function noiseField(seed: number): (x: number, y: number) => number {
   };
 }
 
+/** A height field as one indexed mesh. Normals come from the heights themselves, row by row. */
+export function* terrain(
+  nx: number,
+  nz: number,
+  X: (i: number) => number,
+  Z: (j: number) => number,
+  height: (x: number, z: number) => number,
+): Job<BufferGeometry> {
+  const row = nx + 1;
+  const pos = new Float32Array(row * (nz + 1) * 3);
+  const nor = new Float32Array(pos.length);
+  const idx = new Uint32Array(nx * nz * 6);
+  let q = 0;
+  for (let j = 0; j <= nz; j++) {
+    yield;
+    for (let i = 0; i <= nx; i++) {
+      const a = j * row + i;
+      pos[a * 3] = X(i);
+      pos[a * 3 + 1] = height(X(i), Z(j));
+      pos[a * 3 + 2] = Z(j);
+      if (i === nx || j === nz) continue;
+      idx[q++] = a;
+      idx[q++] = a + row;
+      idx[q++] = a + 1;
+      idx[q++] = a + 1;
+      idx[q++] = a + row;
+      idx[q++] = a + row + 1;
+    }
+  }
+  const at = (i: number, j: number): number => pos[(j * row + i) * 3 + 1] ?? 0;
+  const dx = X(1) - X(0);
+  const dz = Z(1) - Z(0);
+  for (let j = 0; j <= nz; j++) {
+    yield;
+    for (let i = 0; i <= nx; i++) {
+      const [l, r] = [Math.max(0, i - 1), Math.min(nx, i + 1)];
+      const [t, b] = [Math.max(0, j - 1), Math.min(nz, j + 1)];
+      const x = (at(l, j) - at(r, j)) / ((r - l) * dx);
+      const z = (at(i, t) - at(i, b)) / ((b - t) * dz);
+      const k = 1 / Math.hypot(x, 1, z);
+      const a = (j * row + i) * 3;
+      nor[a] = x * k;
+      nor[a + 1] = k;
+      nor[a + 2] = z * k;
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setIndex(new BufferAttribute(idx, 1));
+  return g;
+}
+
+/** Cold air lies in a gorge. It is thickest at the river, thins upwards and swallows what is far. */
+export const MIST = /* glsl */ `
+vec3 mist(vec3 c,vec3 p,float far){float low=exp(-max(0.,p.y+64.)*.062);float curl=.55+.9*n2(p.xz*.011+vec2(p.y*.03,3.));
+ float k=1.-exp(-far*(.0006+.0085*low*curl));return mix(c,mix(vec3(.034,.070,.074),vec3(.074,.128,.132),low),k);}
+`;
+
 /** Lambert ground with grain, slope-dependent rock and the light that the train throws on it. */
 export function snowMaterial(
   shared: Record<string, IUniform>,
@@ -67,7 +130,10 @@ export function snowMaterial(
         '#include <begin_vertex>\nvPool=(modelMatrix*vec4(position,1.)).xyz;vNw=normal;',
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}${rocky ? MIST : ''}`,
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -75,13 +141,39 @@ export function snowMaterial(
          ${
            rocky
              ? `float st=1.-normalize(vNw).y;float rn=fbm(vPool.xy*.055+vPool.z*.04)+.5*fbm(vPool.zy*.21)-.25;
-         float rk=smoothstep(.20,.42,st+(rn-.5)*.62);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.118,.112)*(.45+1.3*rn),rk);`
+         float fw=length(fwidth(vPool)),torn=rn;
+         // one noise seen from three sides and blended by where the rock looks: nothing is smeared down the slope
+         vec3 aw=pow(abs(normalize(vNw)),vec3(3.));aw/=aw.x+aw.y+aw.z;
+         float cr=mix(fbm(vPool.zy*.17)*aw.x+fbm(vPool.xz*.17+31.)*aw.y+fbm(vPool.xy*.17+57.)*aw.z,.5,smoothstep(.9,2.4,fw));
+         float cf=mix(n2(vPool.zy*1.1)*aw.x+n2(vPool.xz*1.1+31.)*aw.y+n2(vPool.xy*1.1+57.)*aw.z,.5,smoothstep(.12,.4,fw));
+         float rk=smoothstep(.27-fw*.03,.36+fw*.05,st+(rn-.5)*.62+(cr-.5)*.30+(cf-.5)*.07);rn*=.35+1.1*cr*cr+.35*cf;
+         // the beds of the rock dip to the left; snow holds only where a step is wide enough, and never for long
+         float al=vPool.x*.62-vPool.z*.62,yy=vPool.y+al*.16+11.*(fbm(vec2(al*.026,vPool.y*.022))-.5)+3.*(cr-.5);
+         float beds=mix(n2(vec2(al*.045,yy*.34))*.60+n2(vec2(al*.15,yy*1.05))*.40,.5,smoothstep(.7,2.,fw));
+         float hold=smoothstep(.62,.70,beds+.45*(torn-.45))*smoothstep(.40,.56,torn+.4*(cr-.5))*(1.-smoothstep(.42,.70,st))*rk;
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.080,.078)*(.30+1.5*rn)*(.55+.9*beds),rk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.52,.525),hold*.72);`
              : ''
          }`,
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         ${
+           rocky
+             ? `// the rock has a body: beds and cracks catch the moon on one side and hold the dark on the other
+         {float h=(cr*3.0+cf*.10+beds*1.5)*rk+hold*.25;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+          vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gg=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(det)*normal-gg*.6);}`
+             : ''
+         }
+         {vec2 q=vPool.xz*mat2(.86,.5,-.5,.86);float fw=fwidth(q.x)+fwidth(q.y);float k=1.-smoothstep(.10,.55,fw);
+         if(k>0.){vec2 a=q*vec2(1.1,3.4),b=q*vec2(6.,11.);float e=.06;
+          vec2 g=vec2(n2(a+vec2(e*1.1,0.))-n2(a),n2(a+vec2(0.,e*3.4))-n2(a))*1.5+vec2(n2(b+vec2(e,0.))-n2(b),n2(b+vec2(0.,e))-n2(b))*.8;
+          normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*k*1.6);
+          float gl=h21(floor(q*90.));diffuseColor.rgb*=1.+k*.9*step(.9965,gl)*(1.-smoothstep(.006,.02,fw));}}`,
+      )
+      .replace(
         '#include <opaque_fragment>',
-        `outgoingLight+=diffuseColor.rgb*pools(vPool);\n#include <opaque_fragment>`,
+        `outgoingLight+=diffuseColor.rgb*pools(vPool);${rocky ? 'outgoingLight=mist(outgoingLight,vPool,length(vViewPosition));' : ''}\n#include <opaque_fragment>`,
       );
   };
   return m;
@@ -94,15 +186,22 @@ export function ribbon(
   y: number,
   drop: number,
   step = 1,
+  when?: (s: number) => number,
 ): BufferGeometry {
   const n = Math.ceil(path.length / step);
   const v = new Float32Array((n + 1) * 12);
+  const w4 = new Float32Array((n + 1) * 8);
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const p = path.at((path.length * i) / n);
+    const at = when?.((path.length * i) / n) ?? -1;
+    for (let k = 0; k < 4; k++) {
+      w4[(i * 4 + k) * 2] = at;
+      w4[(i * 4 + k) * 2 + 1] = k === 0 ? -1 : k === 3 ? 1 : (k - 1.5) * 1.2;
+    }
     const nx = Math.sin(p.a);
     const nz = Math.cos(p.a);
-    const w = drop ? 1.6 : 0;
+    const w = drop > 0.3 ? 1.6 : 0;
     [
       [a - w, y - drop],
       [a, y],
@@ -115,107 +214,100 @@ export function ribbon(
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(v, 3));
+  g.setAttribute('aWhen', new BufferAttribute(w4, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
 
 /** Ballast, two rails and sleepers for any line. */
-export function track(paths: Path[], y: number, shared: Record<string, IUniform>): Group {
+export function track(
+  paths: Path[],
+  y: number,
+  shared: Record<string, IUniform>,
+  when?: (p: Path, s: number) => number,
+  walled = false,
+): Group {
   const g = new Group();
   const bed = new MeshLambertMaterial({ color: '#0d1213' });
-  const steel = new MeshLambertMaterial({ color: '#9fb4b6' });
+  const steel = new MeshLambertMaterial({ color: '#b4c6c8' });
   const wood = new MeshLambertMaterial({ color: '#17130f' });
-  const lit = (m: MeshLambertMaterial): void => {
+  // crushed stone with the snow blown out of its middle and lying on its shoulders
+  const GROUND = `#include <color_fragment>
+   {vec2 q=vPool.xz;float far=smoothstep(.10,.5,sqrt(fwidth(q.x)*fwidth(q.y))*2.);float st=mix(n2(q*13.)*.6+n2(q*29.)*.55,.55,far);
+    diffuseColor.rgb*=.35+1.5*st*st;
+    float edge=abs(vWhen.y)+.55*(n2(q*.7)-.5)+.35*(n2(q*4.1)-.5)*(1.-far);edge+=.16*(n2(q*17.)-.5)*(1.-far);float sn=smoothstep(.78,.92,edge);
+    sn=max(sn,smoothstep(.58,.74,n2(q*2.1)*.7+st*.25)*.8*(1.-far));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn);}`;
+  // a rail is bright only where the wheels run; its sides are rust
+  const STEEL = `#include <color_fragment>
+   {float side=smoothstep(.62,.72,abs(vWhen.y));diffuseColor.rgb=mix(diffuseColor.rgb*(.85+.25*n2(vPool.xz*3.)),vec3(.085,.060,.046)*(.7+.6*n2(vPool.xz*9.)),side);}`;
+  const WOOD = `#include <color_fragment>
+   {vec2 q=vPool.xz;float far=smoothstep(.12,.6,fwidth(q.x)+fwidth(q.y));diffuseColor.rgb*=.6+.8*n2(q*vec2(7.,7.));
+    float sn=smoothstep(.46,.62,n2(q*3.3)*.75+.25*n2(q*17.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn*mix(.9,.25,far));}`;
+  const lit = (m: MeshLambertMaterial, i: number): void => {
+    // three materials, one patch function: without its own key the first program would serve them all
+    m.customProgramCacheKey = () => `track-${i}`;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, shared);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPool;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vPool;attribute vec2 aWhen;varying vec2 vWhen;',
+        )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nvec4 pw=vec4(position,1.);\n#ifdef USE_INSTANCING\npw=instanceMatrix*pw;\n#endif\nvPool=(modelMatrix*pw).xyz;',
+          '#include <begin_vertex>\nvec4 pw=vec4(position,1.);\n#ifdef USE_INSTANCING\npw=instanceMatrix*pw;\n#endif\nvPool=(modelMatrix*pw).xyz;vWhen=aWhen;',
         );
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\n${POOL_HEAD}`)
+        .replace(
+          '#include <common>',
+          `#include <common>\nuniform float uWrite;varying vec2 vWhen;${NOISE}${POOL_HEAD}`,
+        )
+        .replace('#include <color_fragment>', [GROUND, STEEL, WOOD][i] ?? '')
+        .replace(
+          '#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\nif(vWhen.x>uWrite)discard;',
+        )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight+=diffuseColor.rgb*pools(vPool)*1.4;\n#include <opaque_fragment>',
+          // the end that has just been laid is still hot from the hammer
+          `outgoingLight+=diffuseColor.rgb*pools(vPool)*1.4;
+           {float d=max(uWrite-vWhen.x,0.);outgoingLight+=vec3(1.,.56,.24)*(.04+diffuseColor.rgb*1.6)*exp(-d*1100.)*5.*step(uWrite,1.19)*smoothstep(0.,.1,uWrite);}
+           #include <opaque_fragment>`,
         );
     };
   };
   [bed, steel, wood].forEach(lit);
   let count = 0;
   for (const p of paths) {
-    const b = new Mesh(ribbon(p, -2.7, 2.7, y - 0.3, 0.9, 3), bed);
+    const at = when && ((s: number): number => when(p, s));
+    // on a bridge the stone walls hold the ballast, elsewhere it falls away on both sides
+    const b = new Mesh(
+      walled
+        ? ribbon(p, -2.3, 2.3, y - 0.3, 0.2, 3, at)
+        : ribbon(p, -2.7, 2.7, y - 0.3, 0.9, 3, at),
+      bed,
+    );
     b.receiveShadow = true;
     g.add(b);
     for (const s of [-1, 1])
-      g.add(new Mesh(ribbon(p, s * 0.79 - 0.09, s * 0.79 + 0.09, y, 0, 3), steel));
+      g.add(new Mesh(ribbon(p, s * 0.79 - 0.05, s * 0.79 + 0.05, y, 0.15, 3, at), steel));
     count += Math.floor(p.length / 1.2);
   }
-  const tie = new BufferGeometry();
-  tie.setAttribute(
-    'position',
-    new BufferAttribute(
-      new Float32Array([-0.16, 0, -1.3, 0.16, 0, -1.3, 0.16, 0, 1.3, -0.16, 0, 1.3]),
-      3,
-    ),
-  );
-  tie.setAttribute(
-    'normal',
-    new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3),
-  );
-  tie.setIndex([0, 2, 1, 0, 3, 2]);
+  const tie = new BoxGeometry(0.27, 0.12, 2.6);
   const ties = new InstancedMesh(tie, wood, count);
   const m = new Matrix4();
+  const late = new Float32Array(count * 2);
   let i = 0;
   for (const p of paths)
     for (let k = 0; k < Math.floor(p.length / 1.2); k++) {
       const q = p.at(k * 1.2);
-      ties.setMatrixAt(i++, m.makeRotationY(q.a).setPosition(q.x, y - 0.14, q.z));
+      late[i * 2] = when?.(p, k * 1.2) ?? -1;
+      ties.setMatrixAt(i++, m.makeRotationY(q.a).setPosition(q.x, y - 0.2, q.z));
     }
+  tie.setAttribute('aWhen', new InstancedBufferAttribute(late, 2));
   ties.frustumCulled = false;
   g.add(ties);
-  return g;
-}
-
-function conifer(): BufferGeometry {
-  const v: number[] = [];
-  const col: number[] = [];
-  const dark = new Color('#12241c');
-  const snow = new Color('#c2d2d2');
-  const seg = 9;
-  for (let k = 0; k < 6; k++) {
-    const z0 = 0.1 + k * 0.145;
-    const r = 0.25 * (1 - k * 0.145);
-    const pt = (j: number): [number, number, number] => {
-      const a = (j / seg) * 6.283 + k * 0.6;
-      const rr = r * (1 + 0.2 * (((j * 7 + k * 3) % 3) - 1));
-      return [Math.cos(a) * rr, z0 + 0.035 * ((j + k) % 2), Math.sin(a) * rr];
-    };
-    for (let j = 0; j < seg; j++) {
-      const a = pt(j);
-      const b = pt((j + 1) % seg);
-      const top: [number, number, number] = [0, z0 + 0.29, 0];
-      // the snow lies on the upper half of a tier, the skirt stays dark
-      const mid = (p: [number, number, number], h: number): [number, number, number] => [
-        p[0] * (1 - h),
-        p[1] + (top[1] - p[1]) * h,
-        p[2] * (1 - h),
-      ];
-      const h = 0.3 + 0.25 * ((j * 5 + k * 2) % 4 === 0 ? 1 : 0);
-      const [a2, b2] = [mid(a, h), mid(b, h)];
-      v.push(...a, ...b2, ...b, ...a, ...a2, ...b2, ...a2, ...top, ...b2);
-      for (let q = 0; q < 9; q++) {
-        const c = q < 6 ? dark : snow;
-        col.push(c.r, c.g, c.b);
-      }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3));
-  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-  g.computeVertexNormals();
   return g;
 }
 
@@ -315,6 +407,7 @@ export interface OutsideUniforms extends Record<string, IUniform> {
   uHeadD: IUniform<Vector2>;
   uGlow: IUniform<number>;
   uCarY: IUniform<number>;
+  uWrite: IUniform<number>;
 }
 
 export function outsideUniforms(train: Consist, y: number): OutsideUniforms {
@@ -324,10 +417,14 @@ export function outsideUniforms(train: Consist, y: number): OutsideUniforms {
     uHeadD: { value: new Vector2(1, 0) },
     uGlow: { value: 0.9 },
     uCarY: { value: y },
+    // how much of the line has been laid, 0..1 along the word; far beyond 1 it is simply there
+    uWrite: { value: 1e3 },
   };
 }
 
 const UNIT = 122;
+const TALL_SPAN = [545, 1240] as const;
+const WIDE_SPAN = [1345, 640] as const;
 
 /** 21:04. A snowed-in valley where the line itself writes the name. */
 export class Valley {
@@ -338,28 +435,96 @@ export class Valley {
   private readonly moon = new DirectionalLight('#d6efea', 2.1);
   private readonly u: OutsideUniforms;
   private readonly tall: boolean;
-  private readonly speeds: Float32Array;
+  private speeds = new Float32Array(1);
+  private readonly rails: Path[];
+  /** seconds since the brakes came off; the couplings take up their slack one after another */
+  private age = 99;
   /** front of the engine along the current line, metres */
   s = 0;
   v = 0;
   private row = 0;
   private readonly look = new Vector3();
+  private readonly aim = new Vector3();
+  private from = 0;
+  /** where the front of the engine stood when it was let go */
+  private s0 = 0;
 
-  constructor(parts: TrainParts, env: Texture, tall: boolean, few: boolean) {
+  private constructor(parts: TrainParts, tall: boolean) {
     this.tall = tall;
-    this.scene.environment = env;
-    this.scene.environmentIntensity = 0.5;
     const word = tall
       ? lettering(['cou', 'che', 'tte'], 2.55, UNIT)
       : lettering(['couchette'], 0, UNIT);
     const flip = (p: [number, number][]): Path => new Path(p.map(([x, y]) => [x, -y] as const));
     this.lines = word.mains.map(flip);
     const spurs = word.spurs.map(flip);
-    const all = [...this.lines, ...spurs];
-    this.train = new Consist(parts, false);
+    this.rails = [...this.lines, ...spurs];
+    this.train = new Consist(parts);
     this.scene.add(this.train.group);
     this.u = outsideUniforms(this.train, 1.6);
+    this.s = tall ? 640 : 1010;
+  }
 
+  static *build(parts: TrainParts, tall: boolean, few: boolean): Job<Valley> {
+    const v = new Valley(parts, tall);
+    yield* v.raise(few);
+    return v;
+  }
+
+  /** Where on the written word a metre of track lies, 0 at the first letter and 1 at the last. */
+  private pen(): (p: Path, s: number) => number {
+    const edge = this.tall ? 240 : 610;
+    const rows = this.lines.map((line) => {
+      let a = 0;
+      let b = line.length;
+      for (let s = 0; s < line.length; s += 6) {
+        const { x } = line.at(s);
+        if (x < -edge) a = s;
+        if (x < edge) b = s;
+      }
+      return { line, a, b };
+    });
+    const n = rows.length;
+    const main = (r: number, s: number): number => {
+      const { a, b } = rows[r] ?? { a: 0, b: 1 };
+      return s < a ? -1 : (r + Math.min(1.05, (s - a) / (b - a))) / n;
+    };
+    const start = new Map<Path, number>();
+    for (const p of this.rails) {
+      if (this.lines.includes(p)) continue;
+      // a siding is drawn when the pen passes the point where it leaves the line
+      const ends = [p.at(0), p.at(p.length)];
+      let best = 1e9;
+      let at = 0;
+      rows.forEach(({ line, a, b }, r) => {
+        for (let s = a; s < b; s += 12) {
+          const q = line.at(s);
+          const d = Math.min(...ends.map((e) => Math.hypot(e.x - q.x, e.z - q.z)));
+          if (d < best) {
+            best = d;
+            at = main(r, s);
+          }
+        }
+      });
+      start.set(p, at);
+    }
+    const run = (rows[0]?.b ?? 1) - (rows[0]?.a ?? 0);
+    return (p, s) => {
+      const r = this.lines.indexOf(p);
+      return r >= 0 ? main(r, s) : (start.get(p) ?? 0) + s / run / n;
+    };
+  }
+
+  /** Stands the train still at the end of a line that is not finished yet. */
+  arrive(): void {
+    this.age = 0;
+    this.v = 0;
+    this.s0 = this.s;
+    this.u.uWrite.value = this.from;
+  }
+
+  private *raise(few: boolean): Job<void> {
+    const { tall } = this;
+    const all = this.rails;
     const ex: [number, number] = tall ? [520, 980] : [1180, 760];
     const cell = few ? 9 : 7;
     const nx = Math.round((ex[0] * 2) / cell);
@@ -380,20 +545,24 @@ export class Valley {
       const k = j * (nx + 1) + i;
       D[k] = Math.min(D[k] ?? 0, (D[b * (nx + 1) + a] ?? 0) + w * cell);
     };
-    for (let j = 0; j <= nz; j++)
+    for (let j = 0; j <= nz; j++) {
+      yield;
       for (let i = 0; i <= nx; i++) {
         relax(i, j, -1, 0, 1);
         relax(i, j, 0, -1, 1);
         relax(i, j, -1, -1, 1.414);
         relax(i, j, 1, -1, 1.414);
       }
-    for (let j = nz; j >= 0; j--)
+    }
+    for (let j = nz; j >= 0; j--) {
+      yield;
       for (let i = nx; i >= 0; i--) {
         relax(i, j, 1, 0, 1);
         relax(i, j, 0, 1, 1);
         relax(i, j, 1, 1, 1.414);
         relax(i, j, -1, 1, 1.414);
       }
+    }
     const dist = (x: number, z: number): number =>
       D[Math.round((z + ex[1]) / cell) * (nx + 1) + Math.round((x + ex[0]) / cell)] ?? 1e4;
     const n = noiseField(tall ? 7 : 4);
@@ -410,25 +579,21 @@ export class Valley {
         n(x * 0.11, z * 0.11) * 1.1;
       return Math.max(-6, h) * k;
     };
-    const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
-    const idx: number[] = [];
-    for (let j = 0; j <= nz; j++)
-      for (let i = 0; i <= nx; i++) {
-        const x = i * cell - ex[0];
-        const z = j * cell - ex[1];
-        pos.set([x, height(x, z), z], (j * (nx + 1) + i) * 3);
-        if (i < nx && j < nz) {
-          const a = j * (nx + 1) + i;
-          idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
-        }
-      }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
+    const g = yield* terrain(
+      nx,
+      nz,
+      (i) => i * cell - ex[0],
+      (j) => j * cell - ex[1],
+      height,
+    );
     const ground = new Mesh(g, snowMaterial(this.u, false));
     ground.receiveShadow = ground.castShadow = true;
-    this.scene.add(ground, track(all, 1.6, this.u));
+    yield;
+    const pen = this.pen();
+    this.from = Math.max(0, pen(this.lines[0] as Path, this.s)) + 0.012;
+    yield;
+    this.scene.add(ground, track(all, 1.6, this.u, pen));
+    yield;
 
     const r = random(tall ? 71 : 41);
     const goal = few ? 1500 : 3400;
@@ -448,11 +613,21 @@ export class Valley {
           'outgoingLight+=diffuseColor.rgb*pools(vPool)*.7;\n#include <opaque_fragment>',
         );
     };
-    const wood = new InstancedMesh(conifer(), lam, goal);
+    lam.side = DoubleSide;
+    const wood = new InstancedMesh(spruce(few ? 10 : 12, 9, 1, 0.46), lam, goal);
+    // where the arrival is filmed from: open snow around the engine, grown trees at its edge
+    const first = this.lines[0] as Path;
+    const spot = first.at(this.s - 6);
+    const eye = first.at(this.s + 60);
+    const close = few ? 90 : 110;
+    yield;
+    const big = new InstancedMesh(spruce(few ? 17 : 26, 5), lam, close);
+    let grown = 0;
     const m = new Matrix4();
     const up = new Vector3(0, 1, 0);
     let k = 0;
     for (let tries = 0; k < goal && tries < 90000; tries++) {
+      if (tries % 64 === 0) yield;
       const x = (r() * 2 - 1) * ex[0] * 0.98;
       const z = (r() * 2 - 1) * ex[1] * 0.98;
       const f =
@@ -462,8 +637,11 @@ export class Valley {
         0.12;
       if (f < 0.08 + r() * 0.42 || dist(x, z) < 20) continue;
       const s = 17 + r() * 17;
-      wood.setMatrixAt(
-        k++,
+      const away = Math.min(Math.hypot(x - spot.x, z - spot.z), Math.hypot(x - eye.x, z - eye.z));
+      if (away < 62) continue;
+      const fine = away < (few ? 170 : 260) && grown < close;
+      (fine ? big : wood).setMatrixAt(
+        fine ? grown++ : k++,
         m.compose(
           new Vector3(x, height(x, z) - 0.6, z),
           new Quaternion().setFromAxisAngle(up, r() * 6.28),
@@ -474,7 +652,10 @@ export class Valley {
     wood.count = k;
     wood.castShadow = true;
     wood.frustumCulled = false;
-    this.scene.add(wood);
+    big.count = grown;
+    big.castShadow = true;
+    big.frustumCulled = false;
+    this.scene.add(wood, big);
     const homes = new InstancedMesh(
       hut(false),
       new MeshLambertMaterial({ vertexColors: true }),
@@ -529,7 +710,9 @@ export class Valley {
         this.speeds[i] ?? 9,
         Math.sqrt((this.speeds[i + 1] ?? 9) ** 2 + 2 * 0.35 * 4),
       );
-    this.s = tall ? 640 : 1010;
+    // nothing but the train ever moves here
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse((o) => (o.matrixAutoUpdate = false));
   }
 
   resize(aspect: number): void {
@@ -537,46 +720,60 @@ export class Valley {
     this.camera.updateProjectionMatrix();
   }
 
-  /** intro 0..1 pulls back from the engine; dive 0..1 goes down to a lit window. */
+  /** intro 0..1 pulls back from the engine while the word is laid; dive 0..1 goes down to a lit window. */
   update(dt: number, intro: number, dive: number, still: boolean): void {
+    this.age += dt;
+    sheen.value = 0.5;
+    this.u.uWrite.value = intro >= 1 ? 1e3 : lerp(this.from, 1.2, step3(0.04, 0.9, intro));
     const line = this.lines[this.row] ?? (this.lines[0] as Path);
     const limit = this.tall ? 11 : (this.speeds[Math.max(0, Math.round((this.s - 60) / 4))] ?? 10);
     if (!still) {
-      this.v += clamp(limit - this.v, -0.6 * dt, 0.45 * dt);
+      this.v += clamp(limit - this.v, -0.6 * dt, (this.age < 4 ? 1.5 : 0.45) * dt);
       this.s += this.v * dt;
       if (this.s > line.length + Consist.length) {
         this.s = 0;
         this.row = (this.row + 1) % this.lines.length;
       }
     }
-    this.train.place(line, this.s, 1.6);
+    this.train.place(line, this.s, 1.6, this.age < 6 ? this.s - this.s0 : 1e3);
     const h = this.train.head;
     this.u.uHeadP.value.set(h.x, 2.6, h.z);
     this.u.uHeadD.value.set(Math.cos(h.a), -Math.sin(h.a));
 
     const cam = this.camera;
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const span = this.tall ? [545, 1240] : [1345, 640];
+    const [wide, high] = this.tall ? TALL_SPAN : WIDE_SPAN;
     const D = Math.max(
-      (span[0] ?? 0) / (2 * half * cam.aspect),
-      (span[1] ?? 0) / (2 * half * (this.tall ? 0.94 : 1.0)),
+      wide / (2 * half * cam.aspect),
+      high / (2 * half * (this.tall ? 0.94 : 1.0)),
     );
     const car = this.train.spots[2] ?? this.train.spots[0];
     const near = 1 - intro;
     // Distance shrinks by a constant factor per unit of time, so the approach feels even.
     const e = Math.max(near, dive);
+    const ahead = this.tall ? -6 : 7;
     const target =
-      near > dive ? new Vector3(h.x, 5, h.z) : new Vector3(car?.x ?? 0, 3, car?.y ?? 0);
-    const reach = near > dive ? 58 : 30;
+      near > dive
+        ? this.aim.set(
+            h.x + Math.cos(h.a) * ahead,
+            this.tall ? 0.2 : 2.2,
+            h.z - Math.sin(h.a) * ahead,
+          )
+        : this.aim.set(car?.x ?? 0, 3, car?.y ?? 0);
+    const reach = near > dive ? (this.tall ? 56 : 46) : 30;
     const dist = Math.exp(lerp(Math.log(D), Math.log(reach), e));
-    const glide = 1 - dist / D;
+    // the arrival looks exactly where it is told to; the dive only leans that way
+    const glide = near > dive ? (1 - dist / D) / (1 - reach / D) : 1 - dist / D;
     this.look.set(
       lerp(0, target.x, glide),
       lerp(0, target.y, glide),
       lerp(this.tall ? 100 : 62, target.z, glide),
     );
-    const pitch = lerp(this.tall ? 1.16 : 0.92, near > dive ? 0.22 : 0.13, step3(0.35, 1, e));
-    const yaw = near > dive ? -0.85 * step3(0.2, 1, e) : 0.25 * step3(0.4, 1, e);
+    const pitch = lerp(this.tall ? 1.16 : 0.92, near > dive ? 0.09 : 0.13, step3(0.35, 1, e));
+    // half in front of the buffers, on the side the picture opens to
+    const front = Math.atan2(Math.cos(h.a), -Math.sin(h.a));
+    const yaw =
+      near > dive ? (front - Math.sign(front) * 0.72) * step3(0.1, 1, e) : 0.25 * step3(0.4, 1, e);
     cam.position.set(
       this.look.x + Math.sin(yaw) * Math.cos(pitch) * dist,
       this.look.y + Math.sin(pitch) * dist,

@@ -68,5 +68,8 @@ await webp('twin-lm.png', 'twin.webp', 1536, { quality: 82 });
 await webp('sprites.png', 'passing.webp', 3072, { quality: 80, alphaQuality: 88 });
 await webp('sprites.png', 'passing-s.webp', 1536, { quality: 76, alphaQuality: 84 });
 await webp('sprites-lit.png', 'passing-lit.webp', 1536, { quality: 60 });
+// shape of the same sprites: normal to the right and up, depth in blue
+await webp('sprites-relief.png', 'passing-form.webp', 2048, { quality: 80 });
+await webp('sprites-relief.png', 'passing-form-s.webp', 1024, { quality: 74 });
 for (const k of ['seat', 'four', 'two'])
   await webp(`room-${k}.png`, `room-${k}.webp`, 1440, { quality: 80 });

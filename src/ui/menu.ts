@@ -1,0 +1,172 @@
+import { rails } from '../audio/rails';
+import { $, $$, calm, clamp, hold } from './dom';
+
+/**
+ * The timetable is one sheet with five creases, kept folded in the pocket by the door. A single
+ * number, 0 folded and 1 open, places every leaf: each hinge opens in its turn and carries the rest
+ * of the packet with it. A spring moves that number, so the hand may change its mind halfway.
+ */
+interface Leaf {
+  el: HTMLElement;
+  shade: HTMLElement;
+  /** length across the crease */
+  w: number;
+  /** where the hinge lies when the sheet is flat */
+  at: number;
+}
+
+const smooth = (x: number): number => x * x * (3 - 2 * x);
+
+export function menu(): void {
+  const d = $<HTMLDialogElement>('dialog.fold');
+  const opener = $('[data-menu]');
+  const map = $('.fold-map', d);
+  const train = $('.fold-train', d);
+  const parts = [$('.fold-head', d), ...$$('.leaf', d)];
+  const narrow = matchMedia('(max-width: 760px)');
+  let leaves: Leaf[] = [];
+  let p = 0;
+  let v = 0;
+  let want = 0;
+  let raf = 0;
+  let last = 0;
+  opener.setAttribute('role', 'button');
+  opener.setAttribute('aria-expanded', 'false');
+
+  /** Where a piece of the sheet lies on the whole sheet, whatever it is nested in. */
+  const spot = (el: HTMLElement, side: 'offsetTop' | 'offsetLeft'): number => {
+    let sum = 0;
+    for (let e: HTMLElement | null = el; e && e !== map; e = e.offsetParent as HTMLElement | null)
+      sum += e[side];
+    return sum;
+  };
+  const measure = (): void => {
+    const down = narrow.matches;
+    // from the pocket outwards: to the left on a wide window, downwards on a phone
+    const order = down ? parts : [parts[0] as HTMLElement, ...parts.slice(1).reverse()];
+    leaves = order.map((el) => ({
+      el,
+      shade: $('.leaf-shade', el),
+      w: down ? el.offsetHeight : el.offsetWidth,
+      at: down ? spot(el, 'offsetTop') : spot(el, 'offsetLeft') + el.offsetWidth,
+    }));
+  };
+
+  const place = (): void => {
+    const down = narrow.matches;
+    const first = leaves[0];
+    if (!first) return;
+    if (p >= 0.9995 && want === 1) {
+      for (const l of leaves) {
+        l.el.style.transform = '';
+        l.shade.style.opacity = '0';
+      }
+      map.style.transform = '';
+      return;
+    }
+    const pull = smooth(clamp(p / 0.24));
+    const out = (pull - 1) * (down ? first.w + 20 : map.offsetHeight + 30);
+    map.style.transform = `translateY(${out.toFixed(1)}px)`;
+    let turn = 0;
+    let along = first.at;
+    let z = 0;
+    leaves.forEach((l, i) => {
+      if (i) {
+        const open = smooth(clamp((p - 0.12 - (i - 1) * 0.115) / 0.42));
+        turn += (i % 2 ? 1 : -1) * (1 - open) * 180;
+      }
+      const lift = z + i * 0.6 * (1 - p);
+      const shift = (along - l.at).toFixed(2);
+      l.el.style.transform = down
+        ? `translate3d(0,${shift}px,${lift.toFixed(2)}px) rotateX(${turn.toFixed(2)}deg)`
+        : `translate3d(${shift}px,0,${lift.toFixed(2)}px) rotateY(${turn.toFixed(2)}deg)`;
+      const a = (turn * Math.PI) / 180;
+      // paper turned away from the lamp goes dark, paper turned towards it catches a little
+      l.shade.style.opacity = (0.62 * Math.abs(Math.sin(a)) * (i % 2 ? 1 : 0.7)).toFixed(3);
+      along += (down ? 1 : -1) * l.w * Math.cos(a);
+      z += l.w * Math.sin(a);
+    });
+  };
+
+  const tick = (t: number): void => {
+    raf = 0;
+    const dt = Math.min(0.034, (t - last) / 1000 || 0.016);
+    last = t;
+    const k = want ? 10.5 : 15;
+    // two half steps keep the spring honest at thirty frames a second
+    for (let i = 0; i < 2; i++) {
+      v += ((want - p) * k * k - 2 * k * v) * (dt / 2);
+      p = clamp(p + v * (dt / 2));
+    }
+    if (Math.abs(want - p) < 0.002 && Math.abs(v) < 0.05) {
+      p = want;
+      v = 0;
+    }
+    place();
+    if (p !== want) raf = requestAnimationFrame(tick);
+    else if (want) d.classList.add('flat-out');
+    else d.close();
+  };
+  const go = (to: number): void => {
+    want = to;
+    hold(900);
+    d.classList.remove('flat-out');
+    d.classList.toggle('open', to === 1);
+    opener.setAttribute('aria-expanded', String(to === 1));
+    if (calm.matches) p = to;
+    if (raf) return;
+    last = performance.now();
+    if (calm.matches) return tick(last);
+    raf = requestAnimationFrame(tick);
+  };
+
+  const current = (): HTMLElement | null => d.querySelector<HTMLElement>('.leaf[aria-current]');
+  /** The little train runs along the printed line to the stop you are looking at. */
+  const drive = (to: HTMLElement | null, at = false): void => {
+    train.hidden = !to;
+    if (!to) return;
+    train.style.transitionDuration = at ? '0s' : '';
+    train.style.transform = narrow.matches
+      ? `translateY(${spot(to, 'offsetTop') + to.offsetHeight / 2}px)`
+      : `translateX(${spot(to, 'offsetLeft') + 26}px)`;
+  };
+  $$('.leaf', d).forEach((l) => {
+    l.addEventListener('pointerenter', () => drive(l));
+    l.addEventListener('focus', () => drive(l));
+  });
+  $('.fold-leaves', d).addEventListener('pointerleave', () => drive(current()));
+
+  const show = (e: Event): void => {
+    e.preventDefault();
+    if (d.open) return go(1);
+    d.showModal();
+    measure();
+    drive(current(), true);
+    place();
+    rails.paper();
+    go(1);
+  };
+  opener.addEventListener('click', show);
+  opener.addEventListener('keydown', (e) => {
+    if ((e as KeyboardEvent).key === ' ') show(e);
+  });
+  const close = (): void => {
+    if (!d.open) return;
+    if (want) rails.paper();
+    go(0);
+  };
+  $('[data-menu-close]', d).addEventListener('click', () => (want ? close() : go(1)));
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
+  });
+  d.addEventListener('click', (e) => {
+    if (e.target === d || e.target === map || e.target === map.parentElement) close();
+  });
+  new ResizeObserver(() => {
+    if (!d.open) return;
+    measure();
+    place();
+    drive(current(), true);
+  }).observe(map);
+}

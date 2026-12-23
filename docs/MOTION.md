@@ -22,6 +22,12 @@
 
 The land does not sway. The carriage does, so the outside camera is the inside camera with the body motion taken out. That is why the horizon tilts in the frame.
 
+## Arrival
+
+2.4 s, once per visit. The board still says 21:03. It turns to 21:04, the brakes come off, and the engine takes up the slack of its couplings: 17 cm per carriage, so nine buffers knock one after another. The end of the rail runs ahead of the engine and writes the name; the camera draws back by a constant factor per unit of time until the word fits the window. That last frame is the first frame of the site.
+
+Any key, touch or turn of the wheel ends it: what is left goes by with a time constant of 0.05 s, without a cut. A second visit starts in the valley.
+
 ## Scroll
 
 Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a pause. The picture follows the scroll with a time constant of 0.16 s, in both directions.
@@ -40,8 +46,10 @@ Whole numbers are stops. The way between two stops takes one screen of scroll, t
 - **Lamp**: filament, time constant 0.09 s. The eye adapts, so the land darkens as the room lights up.
 - **Twin's lamps**: 0.12 s.
 - **Ticket**: rises 14 px out of its steel lip, the punch goes through on press.
+- **Buttons**: the conductor's pliers. A steel jaw slides over the end of the paper in 0.17 s and comes to rest round the printed ring; a press closes it and the hole goes right through to what lies underneath. The disc of paper falls out, 230 px in 0.72 s, turning edge on. While the page is busy the jaw keeps biting.
 - **Door** between pages: 0.4 s, a heavy leaf with a soft end.
-- **Timetable**: five leaves on four creases, each 0.09 s after the one before.
+- **Timetable**: one sheet with five creases. A single number, 0 folded and 1 open, places every leaf; a critically damped spring moves it (10.5 s⁻¹ opening, 15 s⁻¹ closing), so it can turn back at any angle. Each hinge starts 0.115 after the one before and carries the rest of the packet with it.
+- **Language**: a split-flap board. A letter falls in 0.15 s, the wave crosses the window in 0.43 s from left to right, everything is still after 0.8 s. The words underneath have already changed; one canvas draws the flaps.
 - **Drops** gather, stick for up to 1.4 s, then run at no more than 150 px/s. Every knock shortens the wait.
 
 ## Reduced motion

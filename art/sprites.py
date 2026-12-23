@@ -1,7 +1,9 @@
 """Everything that goes past the window as a picture: spruces, bare larches, bushes, houses.
 One orthographic sheet, 16 m x 8 m cells, moon from behind the left shoulder.
 Writes the lit sheet and a mask of the lit windows.
-Usage: blender -b -P art/sprites.py -- [draft]"""
+With "relief" it writes only the shape of the same things: normal (right, up) and depth towards the
+line, so that the page can light every branch and slide the near ones across the far ones.
+Usage: blender -b -P art/sprites.py -- [draft] [relief]"""
 import os
 import random
 import sys
@@ -61,23 +63,29 @@ def spruce(h, seed, lean=0.0, snow_=True):
     r = random.Random(seed)
     vs, fs = [], []
     R = h * r.uniform(0.155, 0.20)
+    # the years of growth: long boughs at the foot of every tier, shorter ones up to the next
+    tier, phase = h * r.uniform(0.050, 0.064), r.random()
+    side = [(r.random() * 6.28, r.uniform(0.05, 0.16)) for _ in range(3)]
     z = h * r.uniform(0.05, 0.10)
     while z < h * 0.985:
         k = 1 - z / h
         ln = R * (k ** 0.82) * r.uniform(0.86, 1.1) + 0.10
-        n = max(6, int(13 * k + 6))
+        ln *= 1.12 - 0.34 * ((z / tier * (0.75 + 0.5 * (1 - k)) + phase) % 1.0) * min(1, k * 5)
+        n = max(7, int(19 * k + 8))
         a0 = r.random() * 6.28
         for i in range(n):
             a = a0 + i * 6.283 / n + r.uniform(-0.22, 0.22)
-            L = ln * r.uniform(0.55, 1.18)
-            up = r.uniform(0.0, 0.16) + (0.45 if k < 0.12 else 0)
+            if k > 0.1 and r.random() < 0.10:
+                continue
+            L = ln * r.uniform(0.55, 1.18) * (1 + sum(g * math.sin(a * (j + 1) + f + z * 0.9) for j, (f, g) in enumerate(side)))
+            up = r.uniform(0.0, 0.16) + 0.50 * max(0.0, 1 - k / 0.22)
             seg = max(5, int(L * 5.5))
             dx, dy = math.cos(a), math.sin(a)
             for s in range(seg):
                 u = (s + 0.4) / seg
                 x = L * u
                 y = z + L * (up * u - 0.52 * u * u + (0.16 * max(0, u - 0.7)))
-                w = min(0.9, L * 0.46) * (1 - u * 0.72) * min(1, 0.45 + u * 2.4) * r.uniform(0.8, 1.2)
+                w = min(0.8, L * 0.42) * (1 - u * 0.72) * min(1, 0.45 + u * 2.4) * r.uniform(0.8, 1.2)
                 for sd in (-1, 1):
                     b = len(vs)
                     px, py = -dy * sd, dx * sd
@@ -87,9 +95,9 @@ def spruce(h, seed, lean=0.0, snow_=True):
                     vs += [(dx * (x - t * 0.5), dy * (x - t * 0.5), y + 0.02), (dx * (x + t * 0.6), dy * (x + t * 0.6), y - 0.01),
                            (dx * (x + f + t * 0.35) + px * w, dy * (x + f + t * 0.35) + py * w, y + dr), (dx * (x + f - t * 0.2) + px * w * 0.72, dy * (x + f - t * 0.2) + py * w * 0.72, y + dr * 0.62)]
                     fs.append((b, b + 1, b + 2, b + 3))
-        z += h * 0.0145 * (0.75 + k * 1.1) * r.uniform(0.85, 1.15)
+        z += h * 0.0098 * (0.75 + k * 1.1) * r.uniform(0.85, 1.15)
     o = mesh("spruce", vs, fs, needle, False)
-    t = cyl((0, 0, 0), (0, 0, h * 0.96), h * 0.014 + 0.05, bark, 10, r2=0.02)
+    t = cyl((0, 0, 0), (0, 0, h * 1.006), h * 0.014 + 0.05, bark, 10, r2=0.015)
     return [o, t]
 
 
@@ -225,6 +233,39 @@ su.color = (0.86, 0.95, 1.0)
 so = link(bpy.data.objects.new("s", su), None, False)
 so.rotation_euler = Vector((0.62, 0.55, -0.62)).to_track_quat("-Z", "Y").to_euler()
 S.render.image_settings.file_format = "PNG"
+if "relief" in ARGS:
+    m = bpy.data.materials.new("relief")
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    geo = t.nodes.new("ShaderNodeNewGeometry")
+    n = t.nodes.new("ShaderNodeSeparateXYZ")
+    p = t.nodes.new("ShaderNodeSeparateXYZ")
+    out = t.nodes.new("ShaderNodeCombineXYZ")
+    t.links.new(geo.outputs["Normal"], n.inputs[0])
+    t.links.new(geo.outputs["Position"], p.inputs[0])
+    for src, dst, lo, hi in ((n.outputs[0], 0, -1, 1), (n.outputs[2], 1, -1, 1), (p.outputs[1], 2, 6, -6)):
+        r = t.nodes.new("ShaderNodeMapRange")
+        r.inputs[1].default_value, r.inputs[2].default_value = lo, hi
+        t.links.new(src, r.inputs[0])
+        t.links.new(r.outputs[0], out.inputs[dst])
+    e = t.nodes.new("ShaderNodeEmission")
+    o = t.nodes.new("ShaderNodeOutputMaterial")
+    t.links.new(out.outputs[0], e.inputs[0])
+    t.links.new(e.outputs[0], o.inputs[0])
+    bpy.context.view_layer.material_override = m
+    so.hide_render = True
+    world((0.5, 0.5, 0.5), 1)
+    S.view_settings.view_transform = "Raw"
+    S.render.film_transparent = False
+    S.render.resolution_x, S.render.resolution_y = k // 2, k // 4
+    S.cycles.samples = 24
+    S.cycles.max_bounces = 0
+    S.cycles.use_denoising = False
+    S.render.image_settings.color_mode = "RGB"
+    S.render.filepath = os.path.join(ROOT, ".work", "sprites-relief.png")
+    bpy.ops.render.render(write_still=True)
+    sys.exit()
 S.render.image_settings.color_mode = "RGBA"
 S.render.filepath = os.path.join(ROOT, ".work", "sprites.png")
 bpy.ops.render.render(write_still=True)

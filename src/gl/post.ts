@@ -16,10 +16,19 @@ precision highp float;
 in vec2 vU;out vec4 o;
 uniform sampler2D uTex;uniform vec2 uRes;uniform float uExp,uBloom,uBlack,uFlash,uCover,uTime,uRun,uMouth;uniform float uDayP;
 ${NOISE}
+float lum(vec3 c){c*=uExp;return sqrt(dot(c/(1.+c),vec3(.3,.59,.11)));}
+// Bright windows on a dark night leave steps that samples alone do not hide: look along the edge.
+vec3 along(vec2 u){vec2 p=1./vec2(textureSize(uTex,0));vec3 m=textureLod(uTex,u,0.).rgb;
+ float a=lum(textureLod(uTex,u+p*vec2(-.5,.5),0.).rgb),b=lum(textureLod(uTex,u+p*vec2(.5,.5),0.).rgb),c=lum(textureLod(uTex,u+p*vec2(-.5,-.5),0.).rgb),d=lum(textureLod(uTex,u+p*vec2(.5,-.5),0.).rgb),e=lum(m);
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.035,hi*.13))return m;
+ vec2 g=vec2(-((a+b)-(c+d)),(a+c)-(b+d));if(max(abs(g.x),abs(g.y))<.45*(hi-lo))return m; // a lone bright speck has no edge to follow
+ g=clamp(g/(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.06,.02)),-3.,3.)*p;
+ vec3 q=.5*(textureLod(uTex,u+g*-.1667,0.).rgb+textureLod(uTex,u+g*.1667,0.).rgb),w=q*.5+.25*(textureLod(uTex,u-g*.5,0.).rgb+textureLod(uTex,u+g*.5,0.).rgb);
+ float l=lum(w);return l<lo||l>hi?q:w;}
 vec3 tone(vec3 x){ // filmic shoulder with a slightly lifted, green-leaning toe
  x=max(x*uExp,0.);x=x*(1.+x*.045)/(1.+x*.62);return x;}
 void main(){
- vec2 u=vU;vec3 c=texture(uTex,u).rgb;
+ vec2 u=vU;vec3 c=along(u);
  vec3 b=vec3(0);vec2 a=vec2(1.,uRes.x/uRes.y);
  for(int l=3;l<7;l++){float r=pow(2.,float(l))/uRes.x*.9;for(int i=0;i<4;i++){float t=float(i)*1.571+float(l)*.6;b+=textureLod(uTex,u+vec2(cos(t),sin(t))*a*r,float(l)).rgb;}}
  c=mix(c,b/16.,uBloom);

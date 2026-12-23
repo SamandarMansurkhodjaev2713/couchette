@@ -1,36 +1,38 @@
 import {
-  BackSide,
   Color,
+  DirectionalLight,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
-  MeshBasicMaterial,
   NoToneMapping,
   PCFShadowMap,
   PerspectiveCamera,
-  PMREMGenerator,
   Raycaster,
+  RGBAFormat,
+  RGBFormat,
   Scene,
-  SphereGeometry,
   SRGBColorSpace,
+  UnsignedInt101111Type,
   Vector2,
   Vector3,
   Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
-  type Texture,
+  type Object3D,
 } from 'three';
 import type { Kind } from '../content/types';
-import { model, picture } from './assets';
+import { model, picture, release } from './assets';
 import { Fog } from './fog';
 import { Glass } from './glass';
 import { Land } from './land';
 import { Pass } from './pass';
 import { Passing } from './passing';
 import { Post } from './post';
+import { stoneMaps } from './stone';
 import { CRUISE, joints, ride, type Ride } from './ride';
 import { Room } from './room';
+import { sliced } from './slices';
 import { trainParts, type TrainParts } from './train';
 import { Twin } from './twin';
 import { clamp, lerp, step3, Valley } from './valley';
@@ -40,7 +42,10 @@ export interface StageOptions {
   tall: boolean;
   few: boolean;
   still: boolean;
-  intro: boolean;
+  /** the whole arrival, or only the short breath of a second visit */
+  intro: 'whole' | 'none';
+  /** true while something on the page itself is moving and wants the graphics card */
+  busy?: () => boolean;
   onJoint?: (strength: number) => void;
 }
 
@@ -105,6 +110,7 @@ export class Stage {
   private lampNow = 0;
   private readonly lit = new Vector3(0.1, 1, 0.1);
   private introT: number;
+  private hurry = false;
   private time = 0;
   private joint = 0;
   private passSeen = false;
@@ -114,8 +120,10 @@ export class Stage {
   private swingV = 0;
   private size = { w: 1, h: 1 };
   private quality = 1;
-  private cost = 16;
-  private costN = 0;
+  private cost = 12;
+  private beat = 16.7;
+  private since = 0;
+  private roof = 1;
   private readonly ray = new Raycaster();
   private dead = false;
 
@@ -133,9 +141,12 @@ export class Stage {
     r.shadowMap.type = PCFShadowMap;
     r.autoClear = true;
     r.setClearColor(new Color('#04100f'), 1);
+    // light needs range, not alpha: eleven bits a channel hold the night in half the memory
+    const slim = r.extensions.has('EXT_color_buffer_float');
     const rt = (mips: boolean, samples: number, depth: boolean): WebGLRenderTarget =>
       new WebGLRenderTarget(2, 2, {
-        type: HalfFloatType,
+        type: slim ? UnsignedInt101111Type : HalfFloatType,
+        format: slim ? RGBFormat : RGBAFormat,
         samples,
         depthBuffer: depth,
         generateMipmaps: mips,
@@ -150,7 +161,7 @@ export class Stage {
       (this.win.x * 2) / (this.win.z - this.win.y),
       o.tall ? 'glass-tall' : 'glass-wide',
     );
-    this.introT = o.intro ? 0 : 1;
+    this.introT = o.intro === 'whole' ? 0 : 1;
   }
 
   /** The valley first, because it is the first picture; the rest of the night follows behind it. */
@@ -158,45 +169,63 @@ export class Stage {
     const glb = await model('train');
     if (this.dead) return;
     const parts = trainParts(glb);
-    const env = this.skyProbe();
-    this.valley = new Valley(parts, env, this.o.tall, this.o.few);
-    this.valley.resize(this.size.w / this.size.h);
-    this.valley.update(0.016, 1, 0, true);
-    await this.warm(this.valley.scene, this.valley.camera);
-    this.rest = this.loadRest(parts, env);
+    const valley = await sliced(Valley.build(parts, this.o.tall, this.o.few));
+    if (this.dead) return valley.dispose();
+    this.valley = valley;
+    valley.resize(this.size.w / this.size.h);
+    if (this.introT < 1) valley.arrive();
+    valley.update(0, step3(0.1, 1, this.introT), 0, true);
+    await this.warm(valley.scene, valley.camera);
+    this.rest = this.loadRest(parts);
+    // on a quick line everything is ready before the train moves; on a slow one it leaves on time
+    // and the rest of the night is prepared after it has arrived in the picture
+    if (this.introT < 1) await Promise.race([this.rest, new Promise((ok) => setTimeout(ok, 1500))]);
   }
+
+  private go: () => void = () => undefined;
+  private readonly gone = new Promise<void>((ok) => (this.go = ok));
+
+  /** The signal is green: from here on the arrival runs. */
+  depart(): void {
+    this.moving = true;
+  }
+  private moving = false;
 
   rest: Promise<void> = Promise.resolve();
 
-  private async loadRest(parts: TrainParts, env: Texture): Promise<void> {
+  private async loadRest(parts: TrainParts): Promise<void> {
     const { tall, few } = this.o;
     const n = tall ? 'tall' : 'wide';
-    const [room, bake, cloth, bed, map, lit, twin, twinBake] = await Promise.all([
+    const [room, bake, cloth, bed, map, lit, form, twin, twinBake] = await Promise.all([
       model(`room-${n}`),
       picture(`${n}-room`, false),
       picture(`${n}-curtain`, false),
       picture(`${n}-bed`, false),
       picture(few ? 'passing-s' : 'passing', true, true),
       picture('passing-lit', false, true),
+      picture(few ? 'passing-form-s' : 'passing-form', 'raw', true),
       model('twin'),
       picture('twin', false),
     ]);
     if (this.dead) return;
     const bulb = tall ? new Vector3(-0.48, 1.95, 0.14) : new Vector3(-0.905, 2.02, 0.145);
     const shared = this.land.u;
-    this.room = new Room(room, { Room: bake, Curtain: cloth, Bed: bed }, shared, this.win, bulb);
+    const bakes = { Room: bake, Curtain: cloth, Bed: bed };
+    this.room = await sliced(Room.build(room, bakes, shared, this.win, bulb, few));
+    if (this.dead) return this.room.dispose();
     this.glass = new Glass(this.win, this.fog.texture, { ...shared, ...this.room.u });
     this.inner.add(this.room.group, this.glass.mesh);
     // the reflection is the same room, turned inside out through the pane
     const back = this.room.group.clone();
     back.scale.z = -1;
     this.mirror.add(back);
-    this.passing = new Passing(map, lit, shared, few);
+    this.passing = new Passing(map, lit, form, shared, few);
     this.twin = new Twin(twin, twinBake);
     this.twins = [this.twin.group, this.twin.group.clone(), this.twin.group.clone()];
     this.twinScene.add(...this.twins);
-    for (const t of [bake, cloth, bed, map, lit, twinBake]) {
+    for (const t of [bake, cloth, bed, map, lit, form, twinBake]) {
       this.r.initTexture(t);
+      release(t);
       await this.breath();
     }
     const oc = this.outCam;
@@ -209,18 +238,28 @@ export class Stage {
       [this.mirror, this.cam],
     ] as const)
       await this.warm(scene, cam);
-    await this.breath();
-    const pass = new Pass(parts, env, map, few);
+    const stone = await stoneMaps(this.r, few, this.breath);
+    const pass = await sliced(Pass.build(parts, stone, few));
+    if (this.dead) return pass.dispose();
     pass.resize(this.size.w / this.size.h);
     await this.warm(pass.scene, pass.camera);
     this.pass = pass;
   }
 
-  private readonly breath = (): Promise<void> => new Promise((ok) => setTimeout(ok, 30));
+  /** Leaves room for a frame, and stays out of the way entirely while the train is arriving. */
+  private readonly breath = async (): Promise<void> => {
+    await new Promise((ok) => {
+      requestAnimationFrame(ok);
+      setTimeout(ok, 40);
+    });
+    if (this.moving && this.introT < 1) await this.gone;
+    while (this.o.busy?.()) await new Promise((ok) => setTimeout(ok, 80));
+  };
 
   /**
    * Compiles in parallel and then draws once into a corner nobody sees: the driver builds its
-   * pipelines at the first draw, and that must not fall into the middle of a scroll.
+   * pipelines and takes in the geometry at the first draw, and that must not fall into the middle of
+   * a scroll. One object at a time, with room for a frame between them.
    */
   private async warm(scene: Scene, cam: PerspectiveCamera): Promise<void> {
     if (this.dead) return;
@@ -228,8 +267,32 @@ export class Stage {
     const done = this.r.compileAsync(scene, cam);
     this.r.setRenderTarget(null);
     await done;
+    const things: Object3D[] = [];
+    const lights: DirectionalLight[] = [];
+    scene.traverse((o) => {
+      if (o instanceof DirectionalLight && o.castShadow) lights.push(o);
+      else if (o instanceof Mesh && o.visible) things.push(o);
+    });
+    for (const l of lights) l.shadow.needsUpdate = false;
+    for (const o of things) o.visible = false;
+    for (const o of things) {
+      await this.breath();
+      if (this.dead) return;
+      o.visible = true;
+      this.corner(scene, cam);
+      o.visible = false;
+    }
+    for (const o of things) o.visible = true;
+    for (const l of lights) {
+      await this.breath();
+      if (this.dead) return;
+      l.shadow.needsUpdate = true;
+      this.corner(scene, cam);
+    }
     await this.breath();
-    if (this.dead) return;
+  }
+
+  private corner(scene: Scene, cam: PerspectiveCamera): void {
     this.r.setRenderTarget(this.main);
     this.r.setScissorTest(true);
     this.main.scissorTest = true;
@@ -238,7 +301,6 @@ export class Stage {
     this.main.scissorTest = false;
     this.r.setScissorTest(false);
     this.r.setRenderTarget(null);
-    await this.breath();
   }
 
   get ready(): boolean {
@@ -247,16 +309,26 @@ export class Stage {
 
   resize(w: number, h: number): void {
     this.size = { w, h };
-    const dpr = Math.min(window.devicePixelRatio || 1, this.o.few ? 1.6 : 1.5) * this.quality;
-    this.r.setPixelRatio(dpr);
+    this.r.setPixelRatio(this.density);
     this.r.setSize(w, h, false);
+    this.post.u.uRes.value.set(this.r.domElement.width, this.r.domElement.height);
+    this.valley?.resize(w / h);
+    this.pass?.resize(w / h);
+    this.buffers();
+  }
+
+  private get density(): number {
+    return Math.min(window.devicePixelRatio || 1, this.o.few ? 1.6 : 1.5);
+  }
+
+  /** The pictures behind the canvas may be drawn smaller; the canvas itself never changes. */
+  private buffers(): void {
+    const { w, h } = this.size;
+    const dpr = this.density * this.quality;
     const [W, H] = [Math.max(2, Math.round(w * dpr)), Math.max(2, Math.round(h * dpr))];
     this.main.setSize(W, H);
     this.out.setSize(Math.round(W * 0.85), Math.round(H * 0.85));
     this.ref.setSize(W >> 1, H >> 1);
-    this.post.u.uRes.value.set(W, H);
-    this.valley?.resize(w / h);
-    this.pass?.resize(w / h);
   }
 
   /** x, y in -1..1; the head follows the hand a little, and that is where the depth comes from. */
@@ -285,7 +357,7 @@ export class Stage {
   }
 
   skipIntro(): void {
-    this.introT = Math.max(this.introT, 0.985);
+    if (this.introT < 1) this.hurry = true;
   }
 
   get introDone(): boolean {
@@ -315,9 +387,23 @@ export class Stage {
       p.uRun.value = still ? 0 : (p.uRun.value + dt * 7.5) % 1000;
     }
     if (where === 'valley') {
-      if (this.introT < 1) this.introT = Math.min(1, this.introT + dt / 2.4);
-      const k = this.introT < 0.1 ? 0 : step3(0.1, 1, this.introT);
-      this.valley.update(dt, k, step3(0, 0.52, u), still);
+      if (this.introT < 1 && this.moving) {
+        // an impatient hand gets the finished picture in a fifth of a second, without a cut
+        this.introT = this.hurry
+          ? this.introT + (1.001 - this.introT) * (1 - Math.exp(-dt / 0.05))
+          : this.introT + dt / 2.4;
+        if (this.introT > 0.9995) {
+          this.introT = 1;
+          this.go();
+        }
+      }
+      const wait = this.introT < 1 && !this.moving;
+      this.valley.update(
+        wait ? 0 : dt,
+        step3(0.1, 1, this.introT),
+        step3(0, 0.52, u),
+        still || wait,
+      );
       p.uExp.value = 1.75;
       p.uBloom.value = 0.075;
       this.toMain(this.valley.scene, this.valley.camera);
@@ -331,6 +417,10 @@ export class Stage {
       this.toMain(this.pass.scene, this.pass.camera);
     } else if (where === 'sea') this.sea(dt, f);
     else this.berth(dt, u, f);
+    if (where !== 'valley' && this.introT < 1) {
+      this.introT = 1;
+      this.go();
+    }
     if (where !== 'pass') this.passSeen = false;
     this.post.u.uTex.value = this.main.texture;
     this.post.render(this.r);
@@ -463,16 +553,11 @@ export class Stage {
     const near = u > 1.3 && u < 2.5;
     this.twinScene.visible = near;
     const ku = this.kind;
-    const want = [
-      ku === 'seat' ? 1 : 0.17,
-      ku === 'four' ? 1 : 0.17,
-      ku === 'two' ? 1 : 0.17,
-    ] as const;
     const t = 1 - Math.exp(-dt / 0.12);
     this.lit.set(
-      lerp(this.lit.x, want[0], t),
-      lerp(this.lit.y, want[1], t),
-      lerp(this.lit.z, want[2], t),
+      lerp(this.lit.x, ku === 'seat' ? 1 : 0.17, t),
+      lerp(this.lit.y, ku === 'four' ? 1 : 0.17, t),
+      lerp(this.lit.z, ku === 'two' ? 1 : 0.17, t),
     );
     if (near) {
       const come = 1 - step3(1.3, 1.88, u);
@@ -484,7 +569,10 @@ export class Stage {
       const w = 11.56;
       const wrapped = ((((this.twinX + w / 2) % w) + w) % w) - w / 2;
       const c = Math.abs(this.twinX) < w * 0.6 ? this.twinX : wrapped;
-      this.twins.forEach((g, i) => (g.position.x = c + (i === 1 ? w : i === 2 ? -w : 0)));
+      for (let i = 0; i < 3; i++) {
+        const g = this.twins[i];
+        if (g) g.position.x = c + (i === 1 ? w : i === 2 ? -w : 0);
+      }
       twin.on.copy(this.lit);
       twin.eye.copy(oc.position);
       const lx = ku === 'seat' ? -2.12 : ku === 'two' ? 2.12 : 0;
@@ -571,7 +659,7 @@ export class Stage {
     L.uLake.value = 0;
     L.uFull.value = 1;
     L.uOwn.value = L.uSnow.value = L.uWire.value = L.uTun.value = 0;
-    L.uLampC.value.forEach((c) => c.set(0, 0, 0));
+    for (const c of L.uLampC.value) c.set(0, 0, 0);
     this.head.lerp(this.headTo, 1 - Math.exp(-dt / 0.5));
     const oc = this.outCam;
     const aspect = this.size.w / this.size.h;
@@ -604,40 +692,28 @@ export class Stage {
     p.uFlash.value = still ? 0 : e * e * 1.4;
   }
 
-  /** A small gradient world, enough for lacquer and steel to have something to reflect. */
-  private skyProbe(): Texture {
-    const s = new Scene();
-    const m = new MeshBasicMaterial({ side: BackSide, vertexColors: false });
-    m.onBeforeCompile = (x) => {
-      x.vertexShader = x.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vD;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=normalize(position);');
-      x.fragmentShader = x.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vD;')
-        .replace(
-          '#include <opaque_fragment>',
-          'vec3 d=normalize(vD);outgoingLight=mix(vec3(.05,.10,.105),vec3(.012,.03,.034),smoothstep(0.,.6,d.y))+vec3(.24,.30,.29)*smoothstep(0.,-.12,d.y)*.35;outgoingLight+=vec3(2.6,3.1,3.)*pow(max(dot(d,normalize(vec3(-.6,.55,.5))),0.),220.);\n#include <opaque_fragment>',
-        );
-    };
-    const g = new SphereGeometry(10, 32, 24);
-    s.add(new Mesh(g, m));
-    const gen = new PMREMGenerator(this.r);
-    const t = gen.fromScene(s, 0.02).texture;
-    gen.dispose();
-    g.dispose();
-    m.dispose();
-    return t;
-  }
-
-  /** Resolution follows the price of a frame; it only ever goes down, so it cannot oscillate. */
+  /**
+   * Resolution follows the price of a frame, in small steps and never twice within two seconds. The
+   * measure is the screen itself: the best average it has shown is its beat, and falling behind that
+   * beat is what the eye notices, at sixty frames a second as well as at a hundred and twenty.
+   * It climbs back when there is room, but not above a size that has already proved too heavy.
+   */
   private adapt(dt: number): void {
-    this.cost += (dt * 1000 - this.cost) * 0.05;
-    if (++this.costN < 90) return;
-    if (this.cost > (this.o.few ? 30 : 21) && this.quality > 0.5) {
-      this.quality *= 0.84;
-      this.resize(this.size.w, this.size.h);
-    }
-    this.costN = 0;
+    this.cost += (dt * 1000 - this.cost) * 0.04;
+    this.since += dt;
+    if (this.since < 2 || this.introT < 1) return;
+    this.beat = Math.min(this.beat, Math.max(6.5, this.cost));
+    let q = this.quality;
+    const low = this.o.few ? 0.6 : 0.7;
+    if (this.cost > this.beat * 1.2 + 0.4) {
+      this.roof = Math.max(low, q * 0.96);
+      q = Math.max(low, q * 0.92);
+    } else if (this.cost < this.beat * 1.05 + 0.2 && this.since > 6)
+      q = Math.min(this.roof, q * 1.06);
+    if (Math.abs(q - this.quality) < 0.004) return;
+    this.quality = q;
+    this.since = 0;
+    this.buffers();
   }
 
   dispose(): void {

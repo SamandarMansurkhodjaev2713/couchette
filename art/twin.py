@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from kit import *
+import mathutils
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DRAFT = "draft" in ARGS
@@ -79,26 +80,111 @@ def lamp(p, d):
 def fill(cx):
     l = bpy.data.lights.new("f", "AREA")
     l.size = 0.35
-    l.energy = 9
+    l.energy = 4.5
     l.color = (1.0, 0.80, 0.60)
     o = link(bpy.data.objects.new("f", l), None, False)
     o.location = (cx, -1.05, CEIL - 0.03)
 
 
+def noise2(x, y, seed):
+    return mathutils.noise.noise(Vector((x, y, seed * 7.3)))
+
+
+def pillow(x, y, z, w, h, seed, rot):
+    """A stuffed case: corners stay out, the seam pulls the sides in, a head has been on it."""
+    vs, fs = [], []
+    nu, nv = 30, 22
+    for top in (1, 0):
+        for j in range(nv + 1):
+            for i in range(nu + 1):
+                a, b = 2 * i / nu - 1, 2 * j / nv - 1
+                puff = max(0.0, (1 - abs(a) ** 3) * (1 - abs(b) ** 3)) ** 0.55
+                px = a * w / 2 * (1 - 0.05 * (1 - b * b))
+                py = b * h / 2 * (1 - 0.07 * (1 - a * a))
+                if top:
+                    pull = (1 - puff) * puff * 0.034 * (math.sin(15 * a + seed) + math.sin(12 * b + 2 * seed))
+                    dent = 0.026 * math.exp(-((a - 0.15) ** 2 + (b + 0.1) ** 2) / 0.2)
+                    pz = 0.003 + 0.088 * puff + pull - dent * puff + 0.010 * noise2(a * 2.3, b * 2.3, seed) * puff
+                else:
+                    pz = -0.003 - 0.034 * puff
+                vs.append((px, py, pz))
+    k = (nu + 1) * (nv + 1)
+    for j in range(nv):
+        for i in range(nu):
+            q = j * (nu + 1) + i
+            f = (q, q + 1, q + nu + 2, q + nu + 1)
+            fs += [f, tuple(k + n for n in reversed(f))]
+    for i in range(nu):
+        q = nv * (nu + 1) + i
+        fs += [(i + 1, i, k + i, k + i + 1), (q, q + 1, k + q + 1, k + q)]
+    for j in range(nv):
+        q = j * (nu + 1)
+        fs += [(q, q + nu + 1, k + q + nu + 1, k + q), (q + 2 * nu + 1, q + nu, k + q + nu, k + q + 2 * nu + 1)]
+    o = mesh("pillow", vs, fs, sheet)
+    o.location = (x, y, z)
+    o.rotation_euler = rot
+    return add(o)
+
+
+def drape(cx, s, z, w, y0, y1, m, seed, lump=0.0, hang=0.13, skew=0.0, amp=1.0, lift=0.0):
+    """Bedding thrown over a berth: long folds run from the pillow to the feet, the free edge hangs over the side."""
+    nu, nv = 46, 64
+    vs, fs = [], []
+    run = w - 0.02 + hang
+    for j in range(nv + 1):
+        t = j / nv
+        for i in range(nu + 1):
+            d = run * i / nu
+            y = y0 + (y1 - y0) * t + skew * (d / run) * (1 - t)
+            # ridges are sharp on top and wide between, the way wool breaks
+            q = noise2(d * 5.5 + 0.8 * math.sin(t * 5 + seed), t * 2.1, seed)
+            r = (1 - abs(q)) ** 5 * 0.030 + 0.016 * noise2(d * 2.2, t * 3.4, seed + 3) + 0.005 * noise2(d * 14, t * 11, seed + 5)
+            body = lump * math.exp(-(((d / w) - 0.5) / 0.26) ** 2) * (0.55 + 0.45 * math.sin(math.pi * min(1, t * 1.15))) * (1 + 0.3 * noise2(t * 3, 1, seed))
+            h = max(0.004, r * amp + body + 0.012) + lift
+            over = max(0.0, d - (w - 0.045))
+            bend = min(1.0, over / 0.05)
+            x = HALF - min(d, w - 0.045) - 0.045 * math.sin(bend * math.pi / 2) - 0.006 - 0.012 * bend * (1 + math.sin(t * 27 + seed))
+            zz = z + h * (1 - bend) + 0.012 * bend - max(0.0, over - 0.02) * (1 + 0.12 * math.sin(t * 9 + seed))
+            vs.append((cx + s * x, y, zz))
+    for j in range(nv):
+        for i in range(nu):
+            q = j * (nu + 1) + i
+            f = (q, q + 1, q + nu + 2, q + nu + 1)
+            fs.append(f if s < 0 else tuple(reversed(f)))
+    return add(mesh("drape", vs, fs, m))
+
+
+def bedside(cx, s, z, w):
+    """A finger-long lamp on the wall at the head of every berth."""
+    p, d = Vector((cx + s * (HALF - 0.03), -0.20, z + 0.40)), Vector((-0.55 * s, -0.35, -0.85)).normalized()
+    add(cyl(p + Vector((0.03 * s, 0, 0)), p, 0.011, steel, 12))
+    add(cyl(p - d * 0.03, p + d * 0.035, 0.014, cream, 18, r2=0.026, bevel=0.002))
+    add(cyl(p + d * 0.031, p + d * 0.036, 0.021, bulb, 16))
+    l = bpy.data.lights.new("b", "SPOT")
+    l.energy = 5
+    l.spot_size = 1.9
+    l.spot_blend = 0.8
+    l.shadow_soft_size = 0.025
+    o = link(bpy.data.objects.new("b", l), None, False)
+    o.location = p + d * 0.05
+    o.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+
+
 def berth(cx, s, z, w=0.70, open_=False):
     x = cx + s * (HALF - w / 2)
+    seed = cx * 3.1 + s * 1.7 + z * 2.3 + 11
     add(box((x, -DEEP / 2, z - 0.10), (w, DEEP - 0.03, 0.05), lacq, 0.012, 3))
     add(box((cx + s * (HALF - w), -DEEP / 2, z - 0.08), (0.024, DEEP - 0.03, 0.10), alu, 0.009, 3))
     soft_box((x, -DEEP / 2, z - 0.02), (w - 0.03, DEEP - 0.08, 0.12), mattr, amp=0.003)
-    p = soft_box((x, -0.30, z + 0.09), (w - 0.12, 0.36, 0.15), sheet, amp=0.022, n=3)
-    p.rotation_euler = (0.16, 0, 0.08 * s)
-    b = soft_box((x + 0.01 * s, -1.22, z + 0.065), (w - 0.01, 1.28, 0.07), wool, amp=0.024, n=3)
-    t = soft_box((x + 0.01 * s, -0.66, z + 0.085), (w + 0.0, 0.24, 0.055), sheet, amp=0.016, n=3)
+    # the sheet is tucked under, the pillow leans on the window wall
+    drape(cx, s, z + 0.036, w, -0.06, -DEEP + 0.08, sheet, seed + 1, hang=0.03, amp=0.35)
+    pillow(x + 0.01 * s, -0.30, z + 0.085, w - 0.10, 0.40, seed, (-0.20, 0.03 * s, 0.09 * s))
     if open_:
-        b.scale.y = 0.72
-        b.location.y -= 0.18
-        t.location = Vector(t.location) + Vector((0, -0.18, 0.03))
-        t.rotation_euler = (0, 0, 0.22 * s)
+        drape(cx, s, z + 0.05, w, -0.92, -DEEP + 0.06, wool, seed, lump=0.035, hang=0.17, skew=0.34, amp=1.5)
+        drape(cx, s, z + 0.066, w, -0.86, -1.08, sheet, seed, lump=0.04, hang=0.15, skew=0.34, amp=1.2, lift=0.012)
+    else:
+        drape(cx, s, z + 0.05, w, -0.60, -DEEP + 0.06, wool, seed, lump=0.030, hang=0.13)
+        drape(cx, s, z + 0.066, w, -0.55, -0.80, sheet, seed, lump=0.030, hang=0.12, skew=-0.03, lift=0.010)
 
 
 def rail(cx, s, z, w=0.70):
@@ -135,6 +221,8 @@ def four(cx):
         berth(cx, s, 0.52)
         berth(cx, s, 1.50, open_=s > 0)
         rail(cx, s, 1.50)
+        bedside(cx, s, 1.50, 0.70)
+        bedside(cx, s, 0.52, 0.70)
     for x in (-0.15, 0.15):
         add(tube([(cx + x, -1.60, 0.03), (cx + x, -1.44, 2.02)], 0.012, steel, bez=False))
     for k in range(6):
@@ -147,6 +235,8 @@ def two(cx):
     berth(cx, -1, 0.50, 0.84, open_=True)
     berth(cx, -1, 1.52, 0.84)
     rail(cx, -1, 1.52, 0.84)
+    bedside(cx, -1, 1.52, 0.84)
+    bedside(cx, -1, 0.50, 0.84)
     # basin cabinet with a mirror
     add(box((cx + 0.80, -0.62, 0.42), (0.40, 0.80, 0.84), lacq, 0.02))
     add(box((cx + 0.78, -0.62, 0.855), (0.46, 0.86, 0.03), cream, 0.012, 3))

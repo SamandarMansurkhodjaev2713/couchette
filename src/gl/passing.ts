@@ -24,16 +24,19 @@ export function random(seed: number): () => number {
 
 const VERT = /* glsl */ `
 in vec4 aPlace;in vec4 aKind;out vec2 vUv;out vec4 vK;out float vZ;out float vX;out float vH;flat out vec2 vCell;
-uniform float uDist,uBlur,uCoast,uLake;uniform vec2 uDens;
+uniform float uDist,uBlur,uCoast,uLake,uFull;uniform vec2 uDens;
 void main(){
- float z=aPlace.y,s=aPlace.z,span=-z*2.7+90.;
+ float z=aPlace.y,s=aPlace.z;
+ // where the cliff is close, only low scrub finds a foothold between the rails and the edge
+ z=mix(z,-4.3-mod(-z,2.1),uFull);s*=mix(1.,.40,uFull);float span=-z*2.7+90.;
  float x=mod(aPlace.x*span-uDist,span)-span*.5;
  float w=12.*s,h=24.*s;
  float house=step(7.5,aKind.x)*step(aKind.x,11.5)+step(14.5,aKind.x);
  float dens=mix(uDens.x,uDens.y,house);
  // inland trees thin out where the lake or the cliff begins; the coast keeps bare trees and scrub only
  float spruce=step(aKind.x,5.5)+step(13.5,aKind.x)*step(aKind.x,14.5);
- if(uCoast>.5&&(spruce>.5||house>.5||-z>20.))dens=0.;
+ if(uCoast>.5&&(spruce>.5||house>.5||-z>15.5))dens=0.;
+ if(uFull>.5&&aKind.x<11.5)dens=0.;
  if(uLake>.5&&-z>30.)dens=0.;
  float on=step(aKind.y,dens);
  float g=mix(-2.5,-3.4,smoothstep(20.,120.,-z));
@@ -47,21 +50,32 @@ void main(){
 const FRAG = /* glsl */ `
 precision highp float;
 in vec2 vUv;in vec4 vK;in float vZ;in float vX;in float vH;flat in vec2 vCell;out vec4 o;
-uniform sampler2D uMap,uLit;uniform float uBlur,uOwn,uTown;uniform vec4 uLampP[4];uniform vec3 uLampC[4];
+uniform sampler2D uMap,uLit,uForm;uniform float uBlur,uOwn,uTown;uniform vec4 uLampP[4];uniform vec3 uLampC[4];
 ${NOISE}${SKY}
+vec2 cell(vec2 p){return (vCell+clamp(p,.004,.996))/vec2(8.,2.);}
 void main(){
  float bw=uBlur/12.;vec4 c=vec4(0);float l=0.;
- float flip=vK.z>.5?-1.:1.;
- for(int i=0;i<7;i++){float u=(vUv.x+(float(i)/6.-.5)*bw)*flip+.5;if(u<.004||u>.996)continue;
-  vec2 uv=(vCell+vec2(u,clamp(vUv.y,.003,.997)))/vec2(8.,2.);vec4 t=textureLod(uMap,uv,0.);c+=vec4(t.rgb*t.a,t.a);l+=texture(uLit,uv).r*t.a;}
+ float flip=vK.z>.5?-1.:1.,near=smoothstep(110.,60.,vZ);
+ // The picture knows its own shape: how far every twig stands towards us. Follow the look into it, from the
+ // nearest branches to the farthest, and the tree turns as it goes by.
+ vec2 p=vec2(vUv.x*flip+.5,vUv.y);vec3 f=vec3(.5);
+ if(near>0.){vec2 look=clamp(vec2(vX*flip,(vH-1.8)*.5)/vZ,-1.3,1.3)*near;vec2 q=p;float d=.36;
+  for(int i=0;i<7;i++){q=p-look*d;f=textureLod(uForm,cell(q),0.).rgb;float t=f.b-.5;if(t>=d)break;d=max(t,d-.12);}
+  p=q;}
+ for(int i=0;i<7;i++){float u=p.x+(float(i)/6.-.5)*bw*flip;if(u<.004||u>.996)continue;
+  vec2 uv=cell(vec2(u,p.y));vec4 t=textureLod(uMap,uv,0.);c+=vec4(t.rgb*t.a,t.a);l+=texture(uLit,uv).r*t.a;}
  c/=7.;l/=7.;if(c.a<.008)discard;
  vec3 a=c.rgb/c.a;
  vec3 hz=skyCol(normalize(vec3(.3,.02,-1.)));
- vec3 col=a*vec3(.30,.46,.47)*.62*(1.-uDay)+a*vec3(1.0,.62,.44)*.42*uDay;
+ vec3 N=vec3((f.r*2.-1.)*flip,f.g*2.-1.,0.);N.z=sqrt(max(.04,1.-dot(N.xy,N.xy)));N=normalize(N);
+ float moon=mix(1.,.34+1.15*max(0.,dot(N,normalize(vec3(-.75,.45,.5)))),near),sun=mix(1.,.55+.8*max(0.,dot(N,normalize(vec3(.6,.3,-.2)))),near);
+ // what stands deeper in the crown gets less of the sky
+ moon*=mix(1.,.62+.55*smoothstep(-.28,.22,f.b-.5),near);
+ vec3 col=a*vec3(.30,.46,.47)*.62*(1.-uDay)*moon+a*vec3(1.0,.62,.44)*.42*uDay*sun;
  // our own windows reach the first trees, and every lamp we pass lights its neighbours
- col+=a*vec3(1.,.66,.38)*uOwn*exp(-(vZ-5.)*.13)*.30*(1.-uDay)*smoothstep(7.,1.,abs(vH-1.2));
- for(int i=0;i<4;i++){vec3 q=vec3(vX,vH,-vZ)-uLampP[i].xyz;col+=a*uLampC[i]*(2.6/(3.+dot(q,q)));}
- col=mix(col,hz,1.-exp(-vZ/mix(1500.,500.,uDay)));
+ col+=a*vec3(1.,.66,.38)*uOwn*exp(-(vZ-5.)*.13)*.30*(1.-uDay)*smoothstep(7.,1.,abs(vH-1.2))*mix(1.,.35+.9*N.z,near);
+ for(int i=0;i<4;i++){vec3 q=vec3(vX,vH,-vZ)-uLampP[i].xyz;float qq=dot(q,q);col+=a*uLampC[i]*(2.6/(3.+qq))*mix(1.,.25+1.5*max(0.,dot(N,-q)/sqrt(qq+.01)),near);}
+ col=mix(col,hz,1.-exp(-vZ/mix(620.,500.,uDay)));
  float house=step(7.5,vK.x)*step(vK.x,11.5)+step(14.5,vK.x);
  col+=l*house*vec3(1.,.63,.33)*2.4*(.55+.9*vK.w)*(1.-uDay)*step(.12,vK.w*uTown);
  o=vec4(col,1.)*c.a;}
@@ -73,7 +87,13 @@ export class Passing {
   private readonly geo = new InstancedBufferGeometry();
   private readonly mat: ShaderMaterial;
 
-  constructor(map: Texture, lit: Texture, shared: Record<string, IUniform>, few: boolean) {
+  constructor(
+    map: Texture,
+    lit: Texture,
+    form: Texture,
+    shared: Record<string, IUniform>,
+    few: boolean,
+  ) {
     const r = random(606);
     const rows: { z: number; x: number; s: number; k: number; d: number }[] = [];
     const put = (
@@ -122,6 +142,7 @@ export class Passing {
         ...shared,
         uMap: { value: map },
         uLit: { value: lit },
+        uForm: { value: form },
         uDens: { value: [0.8, 0.5] },
       },
       vertexShader: VERT,
@@ -137,7 +158,9 @@ export class Passing {
   }
 
   density(trees: number, houses: number): void {
-    (this.mat.uniforms.uDens as IUniform<number[]>).value = [trees, houses];
+    const d = (this.mat.uniforms.uDens as IUniform<number[]>).value;
+    d[0] = trees;
+    d[1] = houses;
   }
 
   dispose(): void {

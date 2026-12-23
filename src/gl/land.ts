@@ -187,6 +187,7 @@ export class Land {
     uLampP: { value: [0, 1, 2, 3].map(() => new Vector4(0, 3, -7, 0)) },
     uLampC: { value: [0, 1, 2, 3].map(() => new Vector3()) },
   };
+  private readonly view = new Matrix4();
   private readonly quad = new PlaneGeometry(2, 2);
   private readonly mats: ShaderMaterial[];
 
@@ -212,8 +213,7 @@ export class Land {
 
   aim(cam: PerspectiveCamera, height: number): void {
     const m = this.u.uInv.value.copy(cam.projectionMatrixInverse);
-    const view = new Matrix4().extractRotation(cam.matrixWorld);
-    m.premultiply(view);
+    m.premultiply(this.view.extractRotation(cam.matrixWorld));
     this.u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
     this.u.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / height;
   }

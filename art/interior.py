@@ -34,6 +34,7 @@ paper = mat("paper", "#e9b7a6", 0.8)
 glassm = mat("bottle", "#3d6b57", 0.1)
 bulb = mat("bulb", "#ffe2b8", 0.4)
 curt = mat("curtain", "#c4604e", 0.95)
+yarn = mat("yarn", "#e6cfae", 0.95)
 static = []
 
 
@@ -318,6 +319,82 @@ unfold(folded[2], (0.5, 0.80, 1, 1), (48, 60))
 for o in (*col, *lump, wallc, sidec, sidec2):
     bpy.data.objects.remove(o)
 
+
+def whip(o, cells, hem=None):
+    """Blanket stitch in thick yarn round three sides of a cover, and a machine hem on the turned-back sheet.
+    Every stitch borrows the light of the thread it goes through: it takes the UV of that point of the cloth."""
+    nx_, ny_ = cells
+    me = o.data
+    row = nx_ + 1
+    uv = [None] * len(me.vertices)
+    lay = me.uv_layers["lm"].data
+    for li, l in enumerate(me.loops):
+        uv[l.vertex_index] = lay[li].uv.copy()
+    P = lambda i, j: me.vertices[j * row + i].co
+    N = lambda i, j: me.vertices[j * row + i].normal
+    vs, fs, us = [], [], []
+
+    def thread(a, b, n, r, w):
+        d = (b - a).normalized()
+        s_ = d.cross(n).normalized() * r
+        k = len(vs)
+        for c, e in ((a, 0.35), ((a + b) / 2, 1.5), (b, 0.35)):
+            for q in (-s_, n * r * e, s_):
+                vs.append(c + n * 0.0004 + q)
+                us.append(w)
+        for h in (0, 3):
+            fs.extend([(k + h, k + h + 1, k + h + 4, k + h + 3), (k + h + 1, k + h + 2, k + h + 5, k + h + 4)])
+
+    def edge(path, inward, step, long, r):
+        """path: vertex indices along the border, inward: the neighbour one cell in"""
+        left = 0.0
+        last = None
+        for (i0, j0), (i1, j1) in zip(path, path[1:]):
+            a, b = P(i0, j0), P(i1, j1)
+            ln = (b - a).length
+            t = left
+            while t < ln:
+                k = t / ln
+                p = a.lerp(b, k)
+                n = N(i0, j0).lerp(N(i1, j1), k).normalized()
+                di, dj = inward
+                q = P(i0 + di, j0 + dj).lerp(P(i1 + di, j1 + dj), k)
+                dirn = (q - p).normalized()
+                w = uv[(j0 + dj) * row + i0 + di]
+                j_ = rnd.uniform(-0.0012, 0.0012)
+                tip = p + dirn * (long + j_)
+                thread(p - dirn * 0.001, tip, n, r, w)
+                if last is not None and (p - last).length < step * 1.8:
+                    thread(last, p, n, r * 1.05, w)
+                last = p
+                t += step * rnd.uniform(0.92, 1.08)
+            left = t - ln
+
+    end = hem if hem else ny_
+    edge([(i, 0) for i in range(nx_ + 1)], (0, 1), 0.0115, 0.0095, 0.0011)
+    edge([(0, j) for j in range(end + 1)], (1, 0), 0.0115, 0.0095, 0.0011)
+    edge([(nx_, j) for j in range(end + 1)], (-1, 0), 0.0115, 0.0095, 0.0011)
+    if not hem:
+        edge([(i, ny_) for i in range(nx_ + 1)], (0, -1), 0.0115, 0.0095, 0.0011)
+    else:  # two rows of white machine stitches along the hem of the sheet
+        for j in (ny_ - 2, ny_ - 4):
+            for i in range(nx_):
+                a, b = P(i, j), P(i + 1, j)
+                n = N(i, j)
+                for k in range(3):
+                    thread(a.lerp(b, k / 3 + 0.05), a.lerp(b, k / 3 + 0.25), n, 0.0005, uv[j * row + i])
+    m = bpy.data.meshes.new("yarn")
+    m.from_pydata(vs, [], fs)
+    lm = m.uv_layers.new(name="lm").data
+    for l in m.loops:
+        lm[l.index].uv = us[l.vertex_index]
+    y = link(bpy.data.objects.new("yarn", m), yarn)
+    m.shade_smooth()
+    return y
+
+
+yarns = [whip(blanket, (84, 100), 80), whip(folded[0], (60, 80)), whip(folded[1], (48, 60)), whip(folded[2], (48, 60))]
+
 # curtains hang free, so they stay separate and sway in the page
 curtains = []
 for s in (-1, 1):
@@ -410,6 +487,10 @@ bake("lamp", "D")
 bpy.data.objects.remove(so)
 bpy.data.objects.remove(oo)
 bake("ao", "AO")
+for o in yarns:
+    if sum(p.normal.z for p in o.data.polygons) < 0:
+        o.data.flip_normals()
+bed = join([bed, *yarns], "Bed")
 import numpy as np
 
 for tag in ("sky", "lamp", "ao"):

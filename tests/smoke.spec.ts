@@ -100,6 +100,58 @@ test('timetable opens, closes with Escape and gives the focus back', async ({ pa
   await expect(page.locator('[data-menu]')).toBeFocused();
 });
 
+test('timetable changes its mind halfway without getting stuck', async ({ page }) => {
+  await page.goto('./route/');
+  const button = page.locator('[data-menu]');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await page.waitForTimeout(180);
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('dialog.fold')).toBeHidden();
+  await button.click();
+  await expect(page.locator('dialog.fold')).toHaveClass(/flat-out/);
+  await expect(page.locator('.leaf[aria-current=page] b')).toHaveText('Route');
+  await page.locator('.leaf').nth(4).click();
+  await expect(page).toHaveURL(/\/booking\/$/);
+});
+
+test('the board turns to the other language in place and back again', async ({ page }) => {
+  const errors = listen(page);
+  await page.goto('./booking/?kind=two');
+  await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+  await page.locator('#name').fill('Anna Keller');
+  await page.locator('[data-lang]').click();
+  await expect(page).toHaveURL(/\/ru\/booking\/\?kind=two$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page).toHaveTitle(/Билет/);
+  await expect(page.locator('h1')).toHaveText('Купить билет');
+  await expect(page.locator('#name')).toHaveValue('Anna Keller');
+  await expect(page.locator('[name=kind][value=two]')).toBeChecked();
+  await expect(page.locator('[data-pay-text]')).toContainText('Оплатить');
+  await expect(page.locator('[data-lang]')).toBeFocused();
+  await expect(page.locator('[data-spoken]')).toHaveText('Страница на русском');
+  // files named from the old address must still be found from the new one
+  const icon = await page.locator('link[rel=icon]').evaluate((l) => (l as HTMLLinkElement).href);
+  expect((await page.request.get(icon)).status()).toBe(200);
+  await page.goBack();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('[data-pay-text]')).toContainText('Pay');
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+  await expect(page.locator('.flaps')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an impatient visitor gets the finished picture at once', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveClass(/live/, { timeout: 30_000 });
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('html')).not.toHaveClass(/arriving/);
+  await page.reload();
+  // the second visit has no arrival, only the valley
+  await expect(page.locator('html')).not.toHaveClass(/arriving/);
+});
+
 test('languages: first visit follows the browser, a chosen link wins', async ({
   browser,
   baseURL,

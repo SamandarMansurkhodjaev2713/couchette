@@ -1,29 +1,46 @@
 import {
+  ImageBitmapLoader,
   NoColorSpace,
   RedFormat,
   SRGBColorSpace,
-  TextureLoader,
+  Texture,
   type Group,
-  type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 /** The site lives in a subfolder on static hosting, so every page says where its root is. */
-export const root = (): string => document.documentElement.dataset.root ?? './';
+export const root = (): string =>
+  new URL(document.documentElement.dataset.root ?? './', document.baseURI).href;
 
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const pics = new TextureLoader();
 
 export const model = async (name: string): Promise<Group> =>
   (await gltf.loadAsync(`${root()}models/${name}.glb`)).scene;
 
-export async function picture(name: string, colour: boolean, flip = false): Promise<Texture> {
-  const t = await pics.loadAsync(`${root()}textures/${name}.webp`);
-  t.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
+/** Pictures are unpacked away from the main thread; the upload itself is then a plain copy. */
+export async function picture(
+  name: string,
+  colour: boolean | 'raw',
+  flip = false,
+): Promise<Texture> {
+  const loader = new ImageBitmapLoader();
+  loader.setOptions({
+    imageOrientation: flip ? 'flipY' : 'none',
+    premultiplyAlpha: 'none',
+    colorSpaceConversion: 'none',
+  });
+  const t = new Texture(await loader.loadAsync(`${root()}textures/${name}.webp`));
+  t.colorSpace = colour === true ? SRGBColorSpace : NoColorSpace;
   // light maps are grey: one byte per texel instead of four
   if (!colour) t.format = RedFormat;
-  t.flipY = flip;
+  t.flipY = false;
   t.anisotropy = 4;
+  t.needsUpdate = true;
   return t;
+}
+
+/** Once a picture is on the graphics chip its copy in memory is not needed any more. */
+export function release(t: Texture): void {
+  (t.image as ImageBitmap | undefined)?.close();
 }

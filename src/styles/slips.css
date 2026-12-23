@@ -14,14 +14,12 @@
   height: 175svh;
 }
 .slip {
-  --k: 1;
   pointer-events: auto;
 }
 .js .night .slip {
   position: fixed;
   bottom: var(--ledge);
   left: var(--edge);
-  transform: translateY(calc((1 - var(--k)) * 104%));
 }
 .js .night .slip.away {
   opacity: 0;
@@ -58,6 +56,39 @@ html:not(.js) .scene {
   display: flex;
   justify-content: space-between;
   gap: 0.42em;
+}
+/* the last figure of the hour is still the old one while the train waits for its signal */
+.tick {
+  position: relative;
+  display: inline-block;
+}
+.arriving .tick::before {
+  content: attr(data-was);
+  position: absolute;
+  inset: 0;
+  background: var(--enamel);
+}
+.tick::after {
+  content: attr(data-was);
+  position: absolute;
+  inset: 0;
+  background: var(--enamel);
+  clip-path: inset(0 0 50%);
+  transform-origin: 50% 50%;
+  visibility: hidden;
+}
+.live:not(.arriving) .ticked::after {
+  animation: tick 0.24s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+@keyframes tick {
+  from {
+    visibility: visible;
+    transform: none;
+  }
+  to {
+    visibility: visible;
+    transform: scaleY(0);
+  }
 }
 .plate p {
   margin-top: 14px;

@@ -35,24 +35,33 @@ ${KINDS.map(
 ).join('\n')}</fieldset>`;
 
 const ticket = (c: Ctx): string => `<a class="ticket" href="${link(c, 'booking')}" data-ticket>
-<span class="ticket-paper"><b data-ticket-name>${c.t.ticket.cta}</b><span class="ticket-row"><span data-ticket-kind>${c.t.kinds.four.name}</span><span data-ticket-price>${c.t.kinds.four.from}</span></span><i class="ticket-hole" aria-hidden="true"></i></span><i class="ticket-clip" aria-hidden="true"></i></a>`;
+<span class="ticket-paper"><b data-live data-ticket-name>${c.t.ticket.cta}</b><span class="ticket-row"><span data-live data-ticket-kind>${c.t.kinds.four.name}</span><span data-live data-ticket-price>${c.t.kinds.four.from}</span></span><i class="ticket-hole" aria-hidden="true"></i></span><i class="ticket-clip" aria-hidden="true"></i></a>`;
 
 const header = (
   c: Ctx,
 ): string => `<header class="top"><a class="skip" href="${link(c, 'booking')}">${c.t.skip}</a><a class="brand" href="${link(c, 'home')}" aria-label="${c.t.brandLabel}">Couchette</a>
-<div class="tabs"><button type="button" class="tab" data-sound aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button>
+<div class="tabs"><button type="button" class="tab" data-sound data-live aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button>
 <a class="tab" data-lang="${c.lang === 'en' ? 'ru' : 'en'}" hreflang="${c.lang === 'en' ? 'ru' : 'en'}" lang="${c.lang === 'en' ? 'ru' : 'en'}" aria-label="${c.t.langSwitch.short}, ${c.t.langSwitch.label}" href="${c.lang === 'en' ? c.root + 'ru/' + (c.page === 'missing' ? '' : PATHS[c.page]) : c.root + (c.page === 'missing' ? '' : PATHS[c.page])}">${c.t.langSwitch.short}</a>
 <a class="tab tab-paper" data-menu aria-haspopup="dialog" href="#timetable">${c.t.menu.open}</a></div></header>`;
 
+/** One small ink drawing per leaf. The parts that move when you point at a leaf carry a class. */
+const INK: Partial<Record<PageId, string>> = {
+  home: `<circle cx="70" cy="62" r="50"/><g class="ink-thin">${[...Array(12).keys()].map((i) => `<path d="M70 18v7" transform="rotate(${i * 30} 70 62)"/>`).join('')}</g><path class="hand hand-h" d="M70 62V36"/><path class="hand hand-m" d="M70 62V24"/><circle class="ink-dot" cx="70" cy="62" r="3.5"/><path class="moon" d="M168 22a24 24 0 1 0 14 40a28 28 0 0 1-14-40Z"/>`,
+  compartments: `<path d="M4 24Q4 12 16 12H196V100H16Q4 100 4 88Z"/><path class="ink-thin" d="M4 80H196M4 22H196"/>${[0, 1, 2, 3].map((i) => `<rect class="pane" style="--n:${i}" x="${18 + i * 44}" y="34" width="32" height="30" rx="4"/>`).join('')}<circle cx="42" cy="106" r="8"/><circle cx="66" cy="106" r="8"/><circle cx="142" cy="106" r="8"/><circle cx="166" cy="106" r="8"/>`,
+  route: `<path class="ink-thin" d="M4 108L30 78L52 90L88 34L104 52L122 14L150 70L166 62L196 104"/><path class="climb" pathLength="1" d="M4 104L56 96L92 72L128 40L152 84L196 106"/><path class="ink-thin" d="M4 112H196"/><circle class="ink-dot" cx="128" cy="40" r="5"/>`,
+  dining: `<path class="ink-thin" d="M8 100H192"/><path d="M36 92H164Q160 100 150 100H50Q40 100 36 92Z"/><g class="steam ink-thin"><path d="M84 80q-7-9 0-18t0-18"/><path d="M100 80q-7-9 0-18t0-18"/><path d="M116 80q-7-9 0-18t0-18"/></g><g class="cloche"><path d="M46 88a54 50 0 0 1 108 0Z"/><circle cx="100" cy="33" r="5"/></g>`,
+  booking: `<path d="M16 26H184V48a10 10 0 0 0 0 22V94H16V70a10 10 0 0 0 0-22Z"/><path class="ink-thin" d="M34 46H104M34 60H88M34 74H96"/>${[0, 1, 2].map((i) => `<circle class="hole" style="--n:${i}" cx="${126 + i * 19}" cy="60" r="6.5"/>`).join('')}`,
+};
+
 const menu = (
   c: Ctx,
-): string => `<dialog class="fold" id="timetable" aria-labelledby="fold-title"><div class="fold-head"><h2 id="fold-title">${c.t.menu.title}</h2><p>${c.t.menu.note}</p><button type="button" class="tab fold-sound" data-sound aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button><button type="button" class="fold-close" data-menu-close>${c.t.menu.close}</button></div>
+): string => `<dialog class="fold" id="timetable" aria-labelledby="fold-title"><div class="fold-map"><div class="fold-head"><h2 id="fold-title">${c.t.menu.title}</h2><p>${c.t.menu.note}</p><button type="button" class="tab fold-sound" data-sound data-live aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button><button type="button" class="fold-close" data-menu-close>${c.t.menu.close}</button><i class="leaf-shade" aria-hidden="true"></i></div>
 <nav class="fold-leaves" aria-label="${c.t.menu.title}">${c.t.menu.items
   .map(
     ([id, name, note], i) =>
-      `<a class="leaf" style="--i:${i}" href="${link(c, id)}"${id === c.page ? ' aria-current="page"' : ''}><time aria-hidden="true">${c.t.stops[[0, 2, 3, 1, 5][i] ?? 0]?.[0] ?? ''}</time><b>${name}</b><span>${note}</span></a>`,
+      `<a class="leaf leaf-${id}" href="${link(c, id)}"${id === c.page ? ' aria-current="page"' : ''}><span class="leaf-front"><time aria-hidden="true">${c.t.stops[[0, 1, 2, 3, 5][i] ?? 0]?.[0] ?? ''}</time><i class="leaf-line" aria-hidden="true"></i><svg class="ink" viewBox="0 0 200 116" aria-hidden="true">${INK[id] ?? ''}</svg><b>${name}</b><span>${note}</span></span><i class="leaf-back" aria-hidden="true"></i><i class="leaf-shade" aria-hidden="true"></i></a>`,
   )
-  .join('')}</nav></dialog>`;
+  .join('')}</nav><i class="fold-train" aria-hidden="true" hidden></i></div></dialog>`;
 
 const footer = (c: Ctx): string =>
   `<footer class="foot"><p class="foot-line">${c.t.foot.line}</p><table><caption>${c.t.foot.week}</caption><tbody>${c.t.foot.rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><p class="foot-demo"><a href="mailto:${c.t.foot.mail}">${c.t.foot.mail}</a><br>${c.t.foot.demo}</p></footer>`;
@@ -61,17 +70,17 @@ const home = (c: Ctx): string => {
   const { t } = c;
   const stop = (i: number, body: string): string =>
     `<section class="stop stop-${i}" id="stop-${i}" data-stop="${i}">${body}</section>`;
-  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" fetchpriority="high"></picture><canvas data-stage></canvas></div>
+  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" loading="lazy"></picture><picture class="still still-first"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/first-tall.webp"><img vite-ignore src="${c.root}stills/first.webp" alt="" loading="lazy"></picture><canvas data-stage></canvas></div>
 <main id="main" class="night">
-${stop(0, `<div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1><span class="vh">${t.hero.vh} </span><span class="run"><span>${t.hero.a}</span> <time>${t.hero.at}</time></span> <span class="run"><span>${t.hero.b}</span> <time>${t.hero.bt}</time></span></h1><p>${t.hero.line}</p></div>`)}
+${stop(0, `<div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1><span class="vh">${t.hero.vh} </span><span class="run"><span>${t.hero.a}</span> <time>${t.hero.at.slice(0, -1)}<span class="tick" data-was="${Number(t.hero.at.slice(-1)) - 1}">${t.hero.at.slice(-1)}</span></time></span> <span class="run"><span>${t.hero.b}</span> <time>${t.hero.bt}</time></span></h1><p>${t.hero.line}</p></div>`)}
 ${stop(1, `<div class="slip card"><h2>${t.dinner.title}</h2><p>${t.dinner.body}</p><p><a class="line-link" href="${link(c, 'dining')}">${t.dinner.link}</a></p></div>`)}
-${stop(2, `<div class="slip strip"><div class="strip-text"><h2>${t.pick.title}</h2><p>${t.pick.body}</p></div>${kinds(c, 'pick')}<p class="strip-more"><span data-kind-line>${t.kinds.four.line}</span></p><p class="vh" role="status" data-kind-status></p></div>`)}
-${stop(3, `<div class="slip sheet"><h2>${t.pass.title}</h2><table class="nights"><caption>${t.pass.caption}</caption><thead><tr><th scope="col">${t.pass.night}</th>${KINDS.map((k) => `<th scope="col">${t.kinds[k].name}</th>`).join('')}</tr></thead><tbody data-nights><tr><td colspan="4">${KINDS.map((k) => `${t.kinds[k].name} ${t.kinds[k].from}`).join(', ')}</td></tr></tbody></table><p class="small">${t.pass.note}</p></div>`)}
+${stop(2, `<div class="slip strip"><div class="strip-text"><h2>${t.pick.title}</h2><p>${t.pick.body}</p></div>${kinds(c, 'pick')}<p class="strip-more"><span data-live data-kind-line>${t.kinds.four.line}</span></p><p class="vh" role="status" data-live data-kind-status></p></div>`)}
+${stop(3, `<div class="slip sheet"><h2>${t.pass.title}</h2><table class="nights"><caption>${t.pass.caption}</caption><thead><tr><th scope="col">${t.pass.night}</th>${KINDS.map((k) => `<th scope="col">${t.kinds[k].name}</th>`).join('')}</tr></thead><tbody data-live data-nights><tr><td colspan="4">${KINDS.map((k) => `${t.kinds[k].name} ${t.kinds[k].from}`).join(', ')}</td></tr></tbody></table><p class="small">${t.pass.note}</p></div>`)}
 ${stop(4, `<div class="slip sign"><h2>${t.light.title}</h2><p>${t.light.body}</p></div>`)}
 ${stop(5, `<div class="slip arrive"><h2>${t.sea.title}</h2><form class="arrive-form" action="${link(c, 'booking')}" method="get"><label for="who">${t.sea.label}</label><input id="who" name="name" autocomplete="name" maxlength="28"><button class="punch" type="submit"><span>${t.sea.go}</span></button></form></div>`)}
 </main>${footer(c)}
-<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp"><button type="button" class="lamp" data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-clock>21:04</time><span data-lamp-text>${t.lamp.off}</span></p></div>
-<nav class="line" aria-label="${t.night}"><ol>${t.stops.map(([time, name], i) => `<li><a href="#stop-${i}" data-goto="${i}"${i === 0 ? ' aria-current="step"' : ''}><time>${time}</time><span>${name}</span></a></li>`).join('')}</ol><i class="line-train" aria-hidden="true"></i></nav>
+<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp"><button type="button" class="lamp" data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-live data-clock>21:04</time><span data-live data-lamp-text>${t.lamp.off}</span></p></div>
+<nav class="line" aria-label="${t.night}"><ol>${t.stops.map(([time, name], i) => `<li><a href="#stop-${i}" data-goto="${i}"${i === 0 ? ' aria-current="step"' : ''}><time>${time}</time><span>${name}</span></a></li>`).join('')}</ol><i class="line-way" aria-hidden="true"><i class="line-train"></i></i></nav>
 ${ticket(c)}</section>`;
 };
 
@@ -111,16 +120,16 @@ const dining = (c: Ctx): string =>
 const booking = (c: Ctx): string => {
   const b = c.t.booking;
   const field = (id: string, label: string, input: string): string =>
-    `<div class="field"><label for="${id}">${label}</label>${input}<p class="error" id="${id}-error" role="alert"></p></div>`;
+    `<div class="field"><label for="${id}">${label}</label>${input}<p data-live class="error" id="${id}-error" role="alert"></p></div>`;
   return `<main id="main" class="page page-booking"><div class="page-head"><h1 tabindex="-1">${b.title}</h1><p>${b.demo}</p></div><noscript><p class="page-note">${b.nojs}</p></noscript>
 <div class="desk"><form class="form" data-form novalidate><div class="row">${field('way', b.way, `<select id="way" name="way"><option value="zt">${b.ways[0]}</option><option value="tz">${b.ways[1]}</option></select>`)}${field('date', b.date, `<input id="date" name="date" type="date" aria-describedby="date-error">`)}${field('people', b.people, `<select id="people" name="people">${[1, 2, 3, 4].map((n) => `<option${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}</div>
-<p class="when" data-when></p>${kinds(c, 'kind')}<p data-kind-line>${c.t.kinds.four.line}</p><div class="full" role="status" data-full></div>
-<fieldset class="places" data-places-set><legend>${b.places}</legend><div class="places-list" data-places></div><p class="error" id="places-error" role="alert"></p></fieldset>
+<p class="when" data-live data-when></p>${kinds(c, 'kind')}<p data-live data-kind-line>${c.t.kinds.four.line}</p><div class="full" role="status" data-live data-full></div>
+<fieldset class="places" data-places-set><legend>${b.places}</legend><div class="places-list" data-live data-places></div><p data-live class="error" id="places-error" role="alert"></p></fieldset>
 <div class="row">${field('name', b.name, `<input id="name" name="name" autocomplete="name" maxlength="28" aria-describedby="name-error">`)}${field('email', b.email, `<input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error">`)}</div>
-<dl class="sum" data-sum></dl><p class="error error-pay" role="alert" tabindex="-1" data-pay-error></p><button class="punch punch-big" type="submit" data-pay><span data-pay-text>${b.pay}</span></button><p class="small">${b.demo}</p>
+<dl class="sum" data-live data-sum></dl><p class="error error-pay" role="alert" tabindex="-1" data-live data-pay-error></p><button class="punch punch-big" type="submit" data-pay><span data-live data-pay-text>${b.pay}</span></button><p class="small">${b.demo}</p>
 <details><summary>${b.controls}</summary><label class="check"><input type="checkbox" data-decline> ${b.decline}</label></details></form>
 <div class="view" aria-hidden="true">${KINDS.map((k) => `<img vite-ignore data-view="${k}" class="${k === 'four' ? 'on' : ''}" src="${c.root}textures/room-${k}.webp" width="1440" height="1080" alt="" loading="lazy">`).join('')}</div></div>
-<div class="done" data-done hidden tabindex="-1"><h2>${b.done.title}</h2><div class="printed" data-printed></div><p>${b.done.note}</p><p class="done-acts"><button type="button" class="line-link" data-change>${b.done.change}</button> <button type="button" class="line-link" data-again>${b.done.again}</button></p></div></main>${footer(c)}${bar(c)}`;
+<div class="done" data-done hidden tabindex="-1"><h2>${b.done.title}</h2><div class="printed" data-live data-printed></div><p>${b.done.note}</p><p class="done-acts"><button type="button" class="line-link" data-change>${b.done.change}</button> <button type="button" class="line-link" data-again>${b.done.again}</button></p></div></main>${footer(c)}${bar(c)}`;
 };
 
 const missing = (c: Ctx): string =>
@@ -147,7 +156,15 @@ ${
 if(!ref&&(s==='ru'||(!s&&/^ru\\b/i.test(w.navigator.language||'')))&&!/[?&]lang=en/.test(w.location.search)){w.location.replace(h.dataset.root+'ru/${PATHS[page]}'+w.location.search+w.location.hash);}`
     : ''
 }
-try{if(w.sessionStorage.getItem('couchette:door')==='1')h.classList.add('door-shut')}catch(e){}})(document,window)`;
+try{if(w.sessionStorage.getItem('couchette:door')==='1')h.classList.add('door-shut')}catch(e){}
+${
+  page === 'home'
+    ? `var been=0;try{been=w.sessionStorage.getItem('couchette:intro')}catch(e){}
+var fresh=!been&&!w.location.hash&&!w.matchMedia('(prefers-reduced-motion: reduce)').matches&&!!w.WebGL2RenderingContext;
+if(fresh)h.classList.add('arriving');
+var l=d.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=h.dataset.root+'stills/'+(fresh?'first':'valley')+(w.innerWidth/w.innerHeight<=.8?'-tall':'')+'.webp';d.head.appendChild(l);`
+    : ''
+}})(document,window)`;
 
 export function render(page: PageId, lang: Lang): string {
   const t = COPY[lang];
@@ -183,6 +200,7 @@ ${page === 'missing' ? '<meta name="robots" content="noindex">' : `<link vite-ig
 ${header(c)}
 ${BODY[page](c)}
 ${menu(c)}
+<p class="vh" role="status" data-live data-spoken></p>
 <div class="door" aria-hidden="true"><b>7</b><i></i></div>
 </body>
 </html>`;

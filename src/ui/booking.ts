@@ -16,9 +16,9 @@ import {
   taken,
   today,
 } from '../state/nights';
-import { $, $$, calm, copy, lang } from './dom';
+import { $, $$, calm, copy, lang, onSpeak } from './dom';
 
-const t = copy.booking;
+let t = copy.booking;
 const LONG: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' };
 const SHORT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' };
 
@@ -166,6 +166,15 @@ export function booking(): void {
     $('#places-error').textContent = pick.length < need ? say.more(need - pick.length) : '';
   });
 
+  onSpeak(() => {
+    t = copy.booking;
+    draw();
+    // what was wrong stays wrong in the other language
+    for (const id of ['date', 'name', 'email', 'places'] as const)
+      if ($(`#${id}-error`).textContent) $(`#${id}-error`).textContent = t.err[id];
+    if (!done.hidden) print();
+  });
+
   const print = (): void => {
     const { kind, day } = choice();
     const [a, b] = say.legs(day, way.value === 'zt');
@@ -205,13 +214,12 @@ export function booking(): void {
       ).focus();
       return;
     }
-    const label = payText.textContent;
     pay.setAttribute('aria-busy', 'true');
     payText.textContent = t.paying;
     setTimeout(
       () => {
         pay.removeAttribute('aria-busy');
-        payText.textContent = label;
+        payText.textContent = `${t.pay} ${euro(total, lang)}`;
         const no = $<HTMLInputElement>('[data-decline]');
         if (no.checked) {
           no.checked = false;
