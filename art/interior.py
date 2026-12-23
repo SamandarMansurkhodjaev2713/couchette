@@ -288,6 +288,10 @@ def unfold(o, rect, cells):
 for i, o in enumerate(soft):
     if o.name.startswith("cover") and sum(f.normal.z for f in o.data.polygons) < 0:
         o.data.flip_normals()
+    if o.name.startswith("pillow"):
+        c = sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
+        if sum((f.center - c).dot(f.normal) * f.area for f in o.data.polygons) < 0:
+            o.data.flip_normals()
     o.data.shade_smooth()
     if i < 4:
         unfold(o, (i / 4, 0.64, i / 4 + 0.25, 0.80), (44, 30))
