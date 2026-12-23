@@ -39,6 +39,12 @@ One line per finding: what was wrong and where, what was done, how it was checke
 - The same frame: a woven stripe spread into a grey patch over the fold. Removed.
 - Light maps used four channels for one value and the shadow map was a square of 4096. Textures now take 98.6 MB on a computer and 41.4 MB on a phone, see [MEMORY.md](MEMORY.md).
 
+## Round 7, the pages nobody had looked at
+
+- Lost page in Russian on a phone: the longest word pushed the board past the right edge. The size now follows that word. Checked at 320, 360 and 390 px.
+- Timetable in Russian on a phone: "Fold it away" and the sound switch were cut off. The switch has its own row. A test now covers both.
+- Booking, after the ticket is printed: on a low screen the page heading pushed the ticket under the ledge. The heading stays for screen readers only.
+
 ## Still weak
 
 - Trees and bushes are flat cards. At 22:30 a near spruce can show it.

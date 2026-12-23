@@ -147,6 +147,13 @@
   .plate h1 {
     font-size: clamp(38px, 11.9vw, 52px);
   }
+  /* the longest word of this board has to fit the narrowest screen */
+  .lost .plate {
+    padding-inline: 24px;
+  }
+  .lost .plate h1 {
+    font-size: clamp(28px, 8.9vw, 52px);
+  }
   .plate h1 .run {
     gap: 0.2em;
   }
@@ -238,21 +245,27 @@
     grid-template-rows: auto minmax(430px, 1fr);
   }
   .fold-head {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
     padding: 16px 16px 14px;
+  }
+  .fold-head h2 {
+    font-size: clamp(28px, 8.8vw, 40px);
   }
   .fold-close {
     grid-area: 1 / 2;
   }
   .fold-sound {
-    grid-area: 2 / 2;
+    grid-area: 3 / 1 / 4 / 3;
+    justify-self: start;
+    white-space: nowrap;
   }
   .leaf[aria-current] b {
     text-decoration-thickness: 3px;
     text-underline-offset: 4px;
   }
   .fold-head p {
-    grid-area: 2 / 1;
+    grid-area: 2 / 1 / 3 / 3;
     font-size: 16px;
   }
   .fold-leaves {
@@ -371,7 +384,7 @@
   }
 }
 @media (max-width: 360px) {
-  .plate h1 {
+  .plate h1:not(.lost h1) {
     font-size: 36px;
   }
   .kind-card b {
@@ -379,5 +392,12 @@
   }
   .nights {
     font-size: 15px;
+  }
+  .brand {
+    padding-inline: 11px;
+    font-size: 21px;
+  }
+  .top .tab {
+    padding-inline: 10px;
   }
 }

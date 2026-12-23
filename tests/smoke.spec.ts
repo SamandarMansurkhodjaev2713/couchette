@@ -181,6 +181,26 @@ test('without JavaScript the text and the way to a ticket are there', async ({
   await context.close();
 });
 
+test('long Russian words stay on their boards and on the timetable', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the size is fixed in this project');
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const path of ['ru/404.html', 'ru/booking/']) {
+      await page.goto(`./${path}`);
+      if (path.includes('booking')) await page.locator('[data-menu]').click();
+      const out = await page.evaluate(() =>
+        [...document.querySelectorAll('.plate, .plate h1, .tabs, .fold-head, .fold-head > *')]
+          .filter(
+            (e) =>
+              e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2,
+          )
+          .map((e) => e.className || e.tagName),
+      );
+      expect(out, `${width} ${path}`).toEqual([]);
+    }
+  }
+});
+
 test('nothing sticks out sideways at any size', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the size is fixed in this project');
   test.setTimeout(90_000);

@@ -64,7 +64,7 @@ Script: 14 KB gzipped to start, 197 KB more for the scene once the page is reada
 
 The phone column has a phone's screen, network and processor speed, but a computer's graphics chip. The site has not been run on a real phone yet, so its frame rate there is unknown.
 
-`npm run check` runs 66 tests in Chromium, WebKit and a phone-sized WebKit, accessibility rules included. Three are skipped where a browser cannot do what they test.
+`npm run check` runs 69 tests in Chromium, WebKit and a phone-sized WebKit, accessibility rules included. Four are skipped where a browser cannot do what they test.
 
 ## Licences
 

@@ -269,3 +269,15 @@
   font-style: normal;
   font-size: 16px;
 }
+/* once the ticket is printed it is the page, the heading stays for screen readers */
+.page-booking:has(.done:not([hidden])) .page-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.page-booking .done {
+  padding-top: clamp(96px, 14vh, 140px);
+}
