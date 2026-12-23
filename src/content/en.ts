@@ -47,7 +47,7 @@ export const en: Copy = {
     at: '21:04',
     b: 'Trieste',
     bt: '07:12',
-    line: 'You get on after dinner and wake up by the sea.',
+    line: 'You get on in the evening and wake up by the sea.',
   },
   dinner: {
     title: 'Dinner until eleven',
@@ -100,7 +100,7 @@ export const en: Copy = {
       facts: [
         ['Who’s in there', 'Up to 6'],
         ['Width', '62 cm'],
-        ['Lights out', '23:00, but your own lamp stays'],
+        ['Lights out', '00:15, but your own lamp stays'],
         ['Included', 'A blanket, water'],
       ],
       berths: [

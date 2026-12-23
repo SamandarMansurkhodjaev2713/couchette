@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -24,8 +25,10 @@ import {
   SpotLight,
   Vector3,
   type Material,
+  type Texture,
 } from 'three';
 import { NOISE } from './glsl';
+import { grain } from './grain';
 import { random } from './passing';
 import { dressing, drifts, icicles, railing } from './masonry';
 import { Path, type Spot } from './path';
@@ -68,6 +71,7 @@ export class Pass {
   private readonly beam = new SpotLight('#ffe6be', 900, 160, 0.42, 0.8, 1.35);
   private readonly pts: [number, number][] = [];
   private moon: DirectionalLight | null = null;
+  private noise: Texture | null = null;
   private s = 0;
   private readonly from = new Vector3();
   private readonly aim = new Vector3();
@@ -174,6 +178,8 @@ export class Pass {
 
     const n = noiseField(33);
     const dir = [Math.cos(a0), -Math.sin(a0)] as const;
+    /** where a point stands within its bed of rock, and how strongly the beds show there */
+    const beds: number[] = [];
     const height = (x: number, z: number): number => {
       const q = x * dir[0] + z * dir[1];
       const w = -x * dir[1] + z * dir[0];
@@ -186,22 +192,40 @@ export class Pass {
         up + rough * 0.7,
         cliff,
       );
+      // the cliff breaks along its beds: a steep face, a shelf, a steep face. Snow finds the shelves by itself.
+      const bed = (h + w * 0.13 + n(x * 0.021 + 40, z * 0.021) * 9) / 14;
+      const tread = Math.floor(bed) + step3(0.46, 0.98, bed - Math.floor(bed)) - bed;
+      const broken = step3(-0.35, 0.3, n(x * 0.027 + 7, z * 0.027 - 11));
+      const cut = cliff * (0.3 + 0.62 * broken) * step3(14, 34, Math.hypot(q, w));
+      h += tread * 14 * cut;
+      beds.push(bed, cut);
       // a notch for the portal
       const notch = step3(7.6, 6, Math.abs(w)) * step3(15, 9, q);
       if (q > -6) h = lerp(h, Math.min(h, -1.2), notch);
       return h;
     };
     yield;
-    const [X0, X1, Z0, Z1, cell] = [-460, 420, -620, 190, few ? 6.5 : 4.4];
+    // the net is fine where the camera looks closely and widens towards the edges
+    const net = (from: number, to: number, near: number, far: number): number[] => {
+      const out = [from];
+      for (let x = from; x < to;) {
+        const off = Math.max(0, near - x, x - far);
+        x += Math.min(10, (few ? 3.6 : 2.4) + off * 0.045);
+        out.push(x);
+      }
+      return out;
+    };
+    const [xs, zs] = [net(-460, 420, -90, 150), net(-620, 190, -130, 130)];
     const g = yield* terrain(
-      Math.round((X1 - X0) / cell),
-      Math.round((Z1 - Z0) / cell),
-      (i) => X0 + i * cell,
-      (j) => Z0 + j * cell,
+      xs.length - 1,
+      zs.length - 1,
+      (i) => xs[i] ?? 0,
+      (j) => zs[j] ?? 0,
       height,
     );
-    yield;
-    solid(new Mesh(g, snowMaterial(this.u, true)));
+    g.setAttribute('aBed', new BufferAttribute(new Float32Array(beds), 2));
+    this.noise = yield* grain();
+    solid(new Mesh(g, snowMaterial(this.u, this.noise)));
 
     // portal: a stone face with a ring of voussoirs and a black mouth
     const face = new Shape();
@@ -255,6 +279,22 @@ export class Pass {
         -4.6,
       ),
     );
+    // what has fallen on the roof of the portal stays there until April
+    const roof = new Mesh(new BoxGeometry(12.9, 0.7, 13, 24, 1, 10), cap);
+    const rp = roof.geometry.getAttribute('position');
+    for (let i = 0; i < rp.count; i++)
+      if (rp.getY(i) > 0)
+        rp.setY(
+          i,
+          0.12 +
+            0.34 *
+              (n(rp.getX(i) * 0.6 + 3, rp.getZ(i) * 0.4) + 1) *
+              (Math.abs(rp.getX(i)) > 6 || rp.getZ(i) < -6 ? 0.35 : 1),
+        );
+    roof.geometry.computeVertexNormals();
+    roof.geometry.setAttribute('aShade', new BufferAttribute(new Float32Array(rp.count), 1));
+    stand(roof, 5.6).position.y = 8.9;
+    this.scene.add(roof);
     // the only lamp for miles hangs over the crown of the arch
     const lamp = new PointLight('#ffb876', 26, 26, 1.5);
     lamp.position.set(dir[0] * -6.4, 7.4, dir[1] * -6.4);
@@ -280,7 +320,7 @@ export class Pass {
         side: DoubleSide,
       }),
     );
-    this.scene.add(stand(mouth, 11));
+    this.scene.add(stand(mouth, 3.2));
 
     yield;
     yield* this.trees(height, few);
@@ -359,10 +399,10 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     else aim.set(-19 + k * 3, -9, 12);
     // the last move goes along the rails and into the mouth
     const q = into * into * (3 - 2 * into);
-    this.path.at(this.portal - lerp(70, -7, q), at);
-    cam.position.lerpVectors(from, to.set(at.x, 4.6, at.z), clamp(q * 1.35));
+    this.path.at(this.portal - lerp(70, 1.5, q), at);
+    cam.position.lerpVectors(from, to.set(at.x, 4.9, at.z), clamp(q * 1.35));
     this.path.at(this.portal + 20, at);
-    cam.lookAt(aim.lerp(to.set(at.x, 3.6, at.z), clamp(q * 1.6)));
+    cam.lookAt(aim.lerp(to.set(at.x, 3.1, at.z), clamp(q * 1.6)));
   }
 
   dispose(): void {
@@ -370,6 +410,7 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     this.beam.dispose();
     this.moon?.dispose();
     this.stone.dispose();
+    this.noise?.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       (o.geometry as BufferGeometry).dispose();

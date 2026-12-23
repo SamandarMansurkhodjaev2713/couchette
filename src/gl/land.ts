@@ -24,7 +24,7 @@ void main(){vP=position.xy;gl_Position=vec4(position.xy,0.,1.);}
 const COMMON = /* glsl */ `
 precision highp float;
 in vec2 vP;out vec4 o;
-uniform mat4 uInv;uniform vec3 uEye;uniform float uDist,uTime,uPx,uBlur;
+uniform mat4 uInv;uniform vec3 uEye;uniform float uDist,uTime,uPx,uBlur,uExit;
 uniform vec4 uLampP[4];uniform vec3 uLampC[4];
 vec3 ray(){return normalize((uInv*vec4(vP,1.,1.)).xyz);}
 `;
@@ -161,6 +161,8 @@ void main(){
   float st=n2(vec2(x/(.5+uBlur*2.),y*5.))*.6+n2(vec2(x/(3.+uBlur),y*1.3))*.5;float wn=0.;for(int i=-2;i<=2;i++)wn+=exp(-pow((e.x+d.x*t-float(i)*1.92)/.75,2.))*exp(-pow((y-1.5)/.8,2.));
   vec3 w=vec3(.0015,.0025,.0026)+vec3(1.,.66,.40)*wn*uOwn*st*.020;w+=vec3(.05,.06,.055)*smoothstep(.02,.0,abs(y-2.55-.07*sin(x*.3)))*(.3+uOwn);
   vec3 l=vec3(0);for(int i=0;i<4;i++){vec2 p=vec2(e.x+d.x*t,y)-uLampP[i].xy;p.x=sign(p.x)*max(0.,abs(p.x)-uBlur*.5);float r2=dot(p,p);l+=uLampC[i]*(.02/(.012+r2)+.10*st/(.3+r2));}
+  // daylight reaches in from the direction of travel and creeps along the wall
+  float X=e.x+d.x*t;l+=vec3(1.,.70,.52)*uExit*(.25+st)*(.10+1.5*uExit*smoothstep(3.6-6.4*uExit,5.2-4.6*uExit,X));
   c=mix(c,w+l,m);A=mix(A,1.,m);}
  o=vec4(c,A);}
 `;
@@ -176,6 +178,7 @@ export class Land {
     uPx: { value: 0.001 },
     uBlur: { value: 0.2 },
     uDay: { value: 0 },
+    uExit: { value: 0 },
     uLake: { value: 1 },
     uTown: { value: 1 },
     uCoast: { value: 0 },

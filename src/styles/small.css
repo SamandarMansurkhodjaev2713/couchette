@@ -121,13 +121,16 @@
   }
 
   .stop {
-    height: 250lvh;
+    height: 185lvh;
   }
   .stop-0 {
-    height: 200lvh;
+    height: 155lvh;
+  }
+  .stop-2 {
+    height: 205lvh;
   }
   .stop-5 {
-    height: 190lvh;
+    height: 160lvh;
   }
   .js .night .slip:not(.strip) {
     left: 16px;

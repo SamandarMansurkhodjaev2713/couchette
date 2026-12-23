@@ -45,8 +45,40 @@ One line per finding: what was wrong and where, what was done, how it was checke
 - Timetable in Russian on a phone: "Fold it away" and the sound switch were cut off. The switch has its own row. A test now covers both.
 - Booking, after the ticket is printed: on a low screen the page heading pushed the ticket under the ledge. The heading stays for screen readers only.
 
+## Round 8, material and light: the viaduct
+
+- 03:00: faceted vaults, courses broken into dashes, a parapet like a ribbon. The bridge is now laid stone by stone: voussoirs long and short by turns, stepped piers, coping slabs, refuges; the moon rakes the wall and the shadows are real. Checked at 1.5× density in three crops.
+- The same frame: the arch stones were black on one side of the bridge. Their faces were wound for the other side.
+- Red and green sparks ran along the carriages. Brightness of a single pixel is held, colours no longer leave their range, only the last carriage carries red lamps.
+- The first cure for the rock made it a zebra: every bed held snow. Ledges are now torn and rare, and the grain of lying snow no longer runs down a steep face as hatching.
+
+## Round 9, the same frame looked at once more
+
+- 03:00: after the paint of the engine was mended, most carriage windows went dark. An uncut inner shell stands two millimetres in front of the glass and had become visible. It is culled again. Without the windows the frame lost its reason, so it is now looked at first.
+
+## Round 10, trees beside the line
+
+- 22:30: a near spruce was a flat herringbone. Every tree and house carries its own normals and depth, the light slides over it and near boughs move against far ones.
+- 05:50 and 07:12: bushes hung over the sea. Plants stay on the strip of ground.
+
+## Round 11, motion
+
+- Language reloaded the page for 616 ms. It is a split-flap board now, the train keeps rolling and the form keeps its entries.
+- The first version of the board left halves of old words where the new line was shorter. An old line and its successor now share one row of flaps.
+- Buttons answered a press with a colour. They are punched by the conductor's pliers, and the disc of paper falls out.
+
+## Round 12, typography and order
+
+- Timetable: "Compartments" broke its last letter onto a second line. Checked in both languages at 1440 and 390 px.
+- Timetable: the five leaves ran 21:04, 00:15, 03:00, 22:30, 07:12. A timetable is read in order of time, and now it can be.
+- Timetable on a phone: a strip of the page showed under the last leaf. The sheet covers the screen.
+
+## Round 13, a visitor who switches
+
+- After the language had changed the browser asked for the icon at an address that does not exist. File names are fixed before the address changes; a test asks for the icon too.
+
 ## Still weak
 
-- Trees and bushes are flat cards. At 22:30 a near spruce can show it.
-- The viaduct has no fine geometry; up close all relief is in the shading.
+- Trees beside the line are cards with depth, not models: seen from the side they would be thin. The window never shows them so.
 - The twin's bedding is simple and its light is a bake with one lamp.
+- The site has not been run on a real phone.

@@ -4,7 +4,7 @@ import type { Stage } from '../gl/stage';
 import { choice, choose, watch } from '../state/choice';
 import { euro, free, iso, KINDS, nice, plus, price, today } from '../state/nights';
 import { once } from '../state/store';
-import { chip, $, $$, calm, clamp, copy, ease, lang, onSpeak, held } from './dom';
+import { chip, $, $$, calm, clamp, copy, lang, onSpeak, held } from './dom';
 
 const MINUTES = [21 * 60 + 4, 22 * 60 + 30, 24 * 60 + 15, 27 * 60, 29 * 60 + 50, 31 * 60 + 12];
 
@@ -96,21 +96,34 @@ export function night(): void {
     }),
   );
 
-  const was = slips.map(() => -1);
+  // A paper is either on the ledge or behind it. It comes by itself once the night is near its stop and
+  // the hand has slowed down, so wherever the scroll rests no paper is cut in half.
+  const up = slips.map((s) => !s.classList.contains('away'));
+  let from = 0;
+  let at0 = 0;
+  let pace = 0;
+  let again = 0;
+  const papers = (u: number): void => {
+    const t = performance.now();
+    if (t > at0) pace = Math.abs(u - from) / Math.max(0.008, (t - at0) / 1000);
+    [from, at0] = [u, t];
+    slips.forEach((s, i) => {
+      const off = Math.abs(u - i);
+      const on = up[i] ? off < 0.36 : off < 0.3 && pace < 2.4;
+      if (on === up[i]) return;
+      up[i] = on;
+      s.classList.toggle('away', !on);
+    });
+    clearTimeout(again);
+    if (pace > 0) again = window.setTimeout(() => papers(reading(rule)), 90);
+  };
   let minute = -1;
   let shown = -1;
   const read = (): number => {
     const u = reading(rule);
     if (u === shown) return u;
     shown = u;
-    for (let i = 0; i < slips.length; i++) {
-      const k = Math.round((1 - ease(0.05, 0.36, Math.abs(u - i))) * 1000) / 1000;
-      const s = slips[i];
-      if (!s || k === was[i]) continue;
-      s.style.transform = `translateY(${((1 - k) * 104).toFixed(2)}%)`;
-      if (k <= 0 !== (was[i] === 0)) s.classList.toggle('away', k <= 0);
-      was[i] = k;
-    }
+    papers(u);
     const at = Math.min(4, Math.floor(u));
     const m = Math.round(
       (MINUTES[at] ?? 0) + ((MINUTES[at + 1] ?? 0) - (MINUTES[at] ?? 0)) * (u - at),

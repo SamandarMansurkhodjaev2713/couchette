@@ -23,6 +23,7 @@ import {
   Vector3,
   type IUniform,
   type Material,
+  type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { NOISE } from './glsl';
@@ -86,15 +87,13 @@ export function* terrain(
     }
   }
   const at = (i: number, j: number): number => pos[(j * row + i) * 3 + 1] ?? 0;
-  const dx = X(1) - X(0);
-  const dz = Z(1) - Z(0);
   for (let j = 0; j <= nz; j++) {
     yield;
     for (let i = 0; i <= nx; i++) {
       const [l, r] = [Math.max(0, i - 1), Math.min(nx, i + 1)];
       const [t, b] = [Math.max(0, j - 1), Math.min(nz, j + 1)];
-      const x = (at(l, j) - at(r, j)) / ((r - l) * dx);
-      const z = (at(i, t) - at(i, b)) / ((b - t) * dz);
+      const x = (at(l, j) - at(r, j)) / (X(r) - X(l));
+      const z = (at(i, t) - at(i, b)) / (Z(b) - Z(t));
       const k = 1 / Math.hypot(x, 1, z);
       const a = (j * row + i) * 3;
       nor[a] = x * k;
@@ -118,21 +117,32 @@ vec3 mist(vec3 c,vec3 p,float far){float low=exp(-max(0.,p.y+64.)*.062);float cu
 /** Lambert ground with grain, slope-dependent rock and the light that the train throws on it. */
 export function snowMaterial(
   shared: Record<string, IUniform>,
-  rocky: boolean,
+  grain?: Texture,
 ): MeshLambertMaterial {
+  const rocky = grain !== undefined;
   const m = new MeshLambertMaterial({ color: '#ccdcdc' });
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
-    Object.assign(s.uniforms, shared);
+    Object.assign(s.uniforms, shared, rocky ? { uGrain: { value: grain } } : {});
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPool;varying vec3 vNw;')
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vPool;varying vec3 vNw;${rocky ? 'attribute vec2 aBed;varying vec2 vBed;' : ''}`,
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvPool=(modelMatrix*vec4(position,1.)).xyz;vNw=normal;',
+        `#include <begin_vertex>\nvPool=(modelMatrix*vec4(position,1.)).xyz;vNw=normal;${rocky ? 'vBed=aBed;' : ''}`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}${rocky ? MIST : ''}`,
+        `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}${
+          rocky
+            ? `${MIST}varying vec2 vBed;uniform sampler2D uGrain;
+#define F(p) texture2D(uGrain,(p)*.0625).r
+#define V(p) texture2D(uGrain,(p)*.0625).g
+`
+            : ''
+        }`,
       )
       .replace(
         '#include <color_fragment>',
@@ -140,18 +150,21 @@ export function snowMaterial(
          float gr=n2(vPool.xz*.9)*.5+n2(vPool.xz*.17)*.5;diffuseColor.rgb*=.84+.28*gr;
          ${
            rocky
-             ? `float st=1.-normalize(vNw).y;float rn=fbm(vPool.xy*.055+vPool.z*.04)+.5*fbm(vPool.zy*.21)-.25;
-         float fw=length(fwidth(vPool)),torn=rn;
+             ? `float st=1.-normalize(vNw).y;float rn=F(vPool.xy*.055+vPool.z*.04)+.5*F(vPool.zy*.21)-.25;
+         float fw=length(fwidth(vPool));
          // one noise seen from three sides and blended by where the rock looks: nothing is smeared down the slope
          vec3 aw=pow(abs(normalize(vNw)),vec3(3.));aw/=aw.x+aw.y+aw.z;
-         float cr=mix(fbm(vPool.zy*.17)*aw.x+fbm(vPool.xz*.17+31.)*aw.y+fbm(vPool.xy*.17+57.)*aw.z,.5,smoothstep(.9,2.4,fw));
-         float cf=mix(n2(vPool.zy*1.1)*aw.x+n2(vPool.xz*1.1+31.)*aw.y+n2(vPool.xy*1.1+57.)*aw.z,.5,smoothstep(.12,.4,fw));
+         float cr=F(vPool.zy*.17)*aw.x+F(vPool.xz*.17+.31)*aw.y+F(vPool.xy*.17+.57)*aw.z;
+         float cf=mix(V(vPool.zy*1.1)*aw.x+V(vPool.xz*1.1+.31)*aw.y+V(vPool.xy*1.1+.57)*aw.z,.5,smoothstep(.12,.4,fw));
          float rk=smoothstep(.27-fw*.03,.36+fw*.05,st+(rn-.5)*.62+(cr-.5)*.30+(cf-.5)*.07);rn*=.35+1.1*cr*cr+.35*cf;
-         // the beds of the rock dip to the left; snow holds only where a step is wide enough, and never for long
-         float al=vPool.x*.62-vPool.z*.62,yy=vPool.y+al*.16+11.*(fbm(vec2(al*.026,vPool.y*.022))-.5)+3.*(cr-.5);
-         float beds=mix(n2(vec2(al*.045,yy*.34))*.60+n2(vec2(al*.15,yy*1.05))*.40,.5,smoothstep(.7,2.,fw));
-         float hold=smoothstep(.62,.70,beds+.45*(torn-.45))*smoothstep(.40,.56,torn+.4*(cr-.5))*(1.-smoothstep(.42,.70,st))*rk;
-         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.080,.078)*(.30+1.5*rn)*(.55+.9*beds),rk);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.52,.525),hold*.72);`
+         // snow keeps to the shelves cut into the ground; its edge is drawn here, finer than the net of the ground
+         float bed=fract(vBed.x),torn=F(vPool.xz*.085+vPool.y*.05),rag=(cr-.47)*.15+(cf-.5)*.035;
+         float shelf=smoothstep(.0,.07,bed+rag*.5)*smoothstep(.05,-.05,bed+rag-.44*smoothstep(.41,.70,torn));
+         rk=mix(rk,1.-shelf,smoothstep(.12,.42,vBed.y));
+         float al=vPool.x*.62-vPool.z*.62,yy=vPool.y+al*.16+11.*(F(vec2(al*.026,vPool.y*.022))-.5)+3.*(cr-.5);
+         float beds=mix(V(vec2(al*.045,yy*.34))*.60+V(vec2(al*.15,yy*1.05))*.40,.5,smoothstep(.7,2.,fw));
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.080,.078)*(.30+1.5*rn)*(.55+.9*beds)*(.72+.5*smoothstep(1.,.55,bed)),rk);
+         diffuseColor.rgb*=mix(1.,.55,smoothstep(130.,430.,length(vViewPosition)));`
              : ''
          }`,
       )
@@ -161,11 +174,11 @@ export function snowMaterial(
          ${
            rocky
              ? `// the rock has a body: beds and cracks catch the moon on one side and hold the dark on the other
-         {float h=(cr*3.0+cf*.10+beds*1.5)*rk+hold*.25;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+         {float h=(cr*3.0+cf*.10+beds*1.5)*rk;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
           vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gg=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(det)*normal-gg*.6);}`
              : ''
          }
-         {vec2 q=vPool.xz*mat2(.86,.5,-.5,.86);float fw=fwidth(q.x)+fwidth(q.y);float k=1.-smoothstep(.10,.55,fw);
+         {vec2 q=vPool.xz*mat2(.86,.5,-.5,.86);float fw=fwidth(q.x)+fwidth(q.y);float k=(1.-smoothstep(.10,.55,fw))*smoothstep(.55,.85,normalize(vNw).y); // grain lies on snow that lies
          if(k>0.){vec2 a=q*vec2(1.1,3.4),b=q*vec2(6.,11.);float e=.06;
           vec2 g=vec2(n2(a+vec2(e*1.1,0.))-n2(a),n2(a+vec2(0.,e*3.4))-n2(a))*1.5+vec2(n2(b+vec2(e,0.))-n2(b),n2(b+vec2(0.,e))-n2(b))*.8;
           normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*k*1.6);
@@ -586,7 +599,7 @@ export class Valley {
       (j) => j * cell - ex[1],
       height,
     );
-    const ground = new Mesh(g, snowMaterial(this.u, false));
+    const ground = new Mesh(g, snowMaterial(this.u));
     ground.receiveShadow = ground.castShadow = true;
     yield;
     const pen = this.pen();

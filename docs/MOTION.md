@@ -14,7 +14,7 @@
 | Double knock                               | 2.56 m wheelbase: 0.10 s apart                      | Two axles of one bogie                                                       |
 | Second pair                                | 18 m later, 35 % as strong                          | The far bogie                                                                |
 | Answer to a knock                          | `e^(-t/0.055) · sin(2π·9·t)`, 1.6 mm                | Secondary springs, about 9 Hz                                                |
-| Shutter                                    | `v / 110` m, 23 cm at cruise                        | Posts become trapezoids, snow becomes lines                                  |
+| Shutter                                    | `v / 170` m, 15 cm at cruise                        | Posts become trapezoids, snow becomes lines                                  |
 | Curve limit                                | `√(1.1 · r)`, at most 17 m/s                        | 1.1 m/s² sideways is what a sleeper tolerates                                |
 | Wheel                                      | angle = distance / 0.46 m                           | Rolling without slipping                                                     |
 | Lamps beside the line                      | 34 m apart                                          | A light crosses the ceiling every 1.36 s                                     |
@@ -30,19 +30,19 @@ Any key, touch or turn of the wheel ends it: what is left goes by with a time co
 
 ## Scroll
 
-Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a pause. The picture follows the scroll with a time constant of 0.16 s, in both directions.
+Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a short pause. Three cuts have a moment of dark or glare; a scroll that stops there is carried on to the nearer picture. The picture follows the scroll with a time constant of 0.16 s, in both directions.
 
-| Between       | How                                                                                                 | Why                                        |
-| ------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 21:04 → 22:30 | A train on the next track covers the glass                                                          | You are on the line now, others are too    |
-| 22:30 → 00:15 | No cut: we brake into a station                                                                     | 1.2 m/s² is the most a sleeper forgives    |
-| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture                                          | Two different darks, the second one longer |
-| 03:00 → 05:50 | The camera goes into the mouth after the last carriage                                              |                                            |
-| 05:50 → 07:12 | Black for a third of a screen, sound falls away, white that thins out over a third of a screen, sea | The one loud moment                        |
+| Between       | How                                                                                                                                 | Why                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 21:04 → 22:30 | A train on the next track covers the glass                                                                                          | You are on the line now, others are too    |
+| 22:30 → 00:15 | No cut: we brake into a station                                                                                                     | 1.2 m/s² is the most a sleeper forgives    |
+| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture                                                                          | Two different darks, the second one longer |
+| 03:00 → 05:50 | The camera goes into the mouth after the last carriage                                                                              |                                            |
+| 05:50 → 07:12 | Into a last tunnel: lamps pass, then daylight creeps along the wet stone from the front until it fills the glass, and it is the sea | The one loud moment                        |
 
 ## Things
 
-- **Papers** stand on the ledge and slide down behind it. No fades.
+- **Papers** come by themselves, 0.42 s up and 0.22 s down, once the night is within a third of a screen of their stop and the hand has slowed down. Wherever the scroll rests, a paper is either whole or gone. No fades.
 - **Lamp**: filament, time constant 0.09 s. The eye adapts, so the land darkens as the room lights up.
 - **Twin's lamps**: 0.12 s.
 - **Ticket**: rises 14 px out of its steel lip, the punch goes through on press.

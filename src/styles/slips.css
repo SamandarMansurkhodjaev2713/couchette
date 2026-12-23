@@ -5,13 +5,16 @@
   pointer-events: none;
 }
 .stop {
-  height: 230svh;
+  height: 175svh;
 }
 .stop-0 {
-  height: 190svh;
+  height: 145svh;
+}
+.stop-2 {
+  height: 195svh;
 }
 .stop-5 {
-  height: 175svh;
+  height: 150svh;
 }
 .slip {
   pointer-events: auto;
@@ -20,10 +23,15 @@
   position: fixed;
   bottom: var(--ledge);
   left: var(--edge);
+  transition: transform 0.42s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 .js .night .slip.away {
   opacity: 0;
   pointer-events: none;
+  transform: translateY(104%);
+  transition:
+    transform 0.22s cubic-bezier(0.6, 0, 0.9, 0.6),
+    opacity 0s 0.22s;
 }
 html:not(.js) .stop {
   height: auto;
@@ -241,6 +249,7 @@ html:not(.js) .scene {
   margin-bottom: 16px;
 }
 .nights {
+  font-size: 19px;
   width: 100%;
   margin-bottom: 8px;
 }
@@ -276,7 +285,7 @@ html:not(.js) .scene {
   text-decoration-thickness: 4px;
 }
 .nights .gone {
-  color: #4c605c;
+  color: #40534f;
 }
 
 /* 05:50: engraved on a lacquered door sign */
@@ -360,24 +369,24 @@ html:not(.js) .scene {
     font-size: 46px;
   }
   .line a {
-    padding-top: 42px;
+    padding-top: 32px;
+    font-size: 16.5px;
+    line-height: 1.12;
   }
   .line a::before {
-    top: 16px;
+    top: 8px;
   }
   .line::before {
-    top: 21px;
+    top: 13px;
   }
   .line-train {
-    top: 15px;
-  }
-}
-@media (max-width: 1360px) and (min-width: 761px) {
-  .line a span {
-    display: none;
+    top: 7px;
   }
 }
 @media (max-width: 1180px) and (min-width: 761px) {
+  .line a span {
+    display: none;
+  }
   .clock span {
     display: none;
   }

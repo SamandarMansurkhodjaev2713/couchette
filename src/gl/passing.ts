@@ -60,8 +60,9 @@ void main(){
  // nearest branches to the farthest, and the tree turns as it goes by.
  vec2 p=vec2(vUv.x*flip+.5,vUv.y);vec3 f=vec3(.5);
  if(near>0.){vec2 look=clamp(vec2(vX*flip,(vH-1.8)*.5)/vZ,-1.3,1.3)*near;vec2 q=p;float d=.36;
-  for(int i=0;i<7;i++){q=p-look*d;f=textureLod(uForm,cell(q),0.).rgb;float t=f.b-.5;if(t>=d)break;d=max(t,d-.12);}
-  p=q;}
+  // a slightly blurred depth keeps every bough whole; the last step lands between the two sides of its surface
+  float was=d,gap=0.;for(int i=0;i<8;i++){q=p-look*d;float t=textureLod(uForm,cell(q),2.4).b-.5;if(t>=d){d=mix(d,was,clamp((t-d)/max(t-d+gap,1e-3),0.,1.));break;}gap=d-t;was=d;d-=.09;}
+  p-=look*d;f=textureLod(uForm,cell(p),.6).rgb;}
  for(int i=0;i<7;i++){float u=p.x+(float(i)/6.-.5)*bw*flip;if(u<.004||u>.996)continue;
   vec2 uv=cell(vec2(u,p.y));vec4 t=textureLod(uMap,uv,0.);c+=vec4(t.rgb*t.a,t.a);l+=texture(uLit,uv).r*t.a;}
  c/=7.;l/=7.;if(c.a<.008)discard;

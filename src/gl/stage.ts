@@ -67,6 +67,12 @@ const TALL: Record<1 | 2 | 4, Pose> = {
   4: { p: [-0.02, 1.74, 0.72], a: [0.03, -0.12, -0.07], h: 50 },
 };
 const LAMP_GAP = 34;
+/** The stretches of the night where one picture is already gone and the next is not there yet. */
+const CUTS: [number, number][] = [
+  [2.4, 2.6],
+  [3.4, 3.62],
+  [4.56, 4.86],
+];
 
 const hash = (n: number): number => {
   const x = Math.sin(n * 127.1) * 43758.5453;
@@ -372,8 +378,11 @@ export class Stage {
     this.time += dt;
     // the scroll asks, the train answers with a little mass
     if (still) this.u = Math.round(this.target);
-    else this.u += (this.target - this.u) * (1 - Math.exp(-dt / 0.16));
-    if (Math.abs(this.target - this.u) < 0.0004) this.u = this.target;
+    else {
+      const goal = this.settle(dt);
+      this.u += (goal - this.u) * (1 - Math.exp(-dt / 0.16));
+      if (Math.abs(goal - this.u) < 0.0004) this.u = goal;
+    }
     const u = this.u;
     const f = u - Math.floor(u);
     const where = this.scene();
@@ -410,7 +419,7 @@ export class Stage {
     } else if (where === 'pass' && this.pass) {
       if (!this.passSeen) this.pass.reset();
       this.passSeen = true;
-      p.uBlack.value = u < 3 ? 1 - step3(0.52, 0.72, f) : step3(0.36, 0.49, f);
+      p.uBlack.value = u < 3 ? 1 - step3(0.5, 0.6, f) : step3(0.41, 0.5, f);
       this.pass.update(dt, clamp((u - 2.5) / 0.9), u < 3 ? 0 : step3(0.02, 0.5, f), still, tall);
       p.uExp.value = 1.55;
       p.uBloom.value = 0.07;
@@ -453,7 +462,7 @@ export class Stage {
     const L = land.u;
     L.uDist.value = this.dist;
     L.uTime.value = still ? 3 : this.time;
-    L.uBlur.value = Math.max(0.004, this.speed / 110);
+    L.uBlur.value = Math.max(0.004, this.speed / 170);
     L.uDay.value = day * step3(3.55, 4.1, u);
     L.uDay.value = day ? lerp(0.35, 1, step3(3.7, 4.2, u)) : 0;
     L.uCoast.value = day;
@@ -539,7 +548,7 @@ export class Stage {
       const edge = 1 - step3(gap * 1.2, gap * 1.9, Math.abs(x));
       if (inTunnel) {
         P.set(x, 2.5, -1.7, 0);
-        C.set(0.62, 0.86, 0.78).multiplyScalar(0.1 * edge * (u > 4.18 ? 0 : 1) * (day ? 0.8 : 1));
+        C.set(0.62, 0.86, 0.78).multiplyScalar(0.1 * edge * (u > 4 ? 9 : day ? 4 : 1));
       } else {
         const sodium = hash(Math.floor(n / 5) + 11) < 0.7;
         P.set(still ? -1.5 : x, 3.35, -6.2 - hash(n) * 0.6, 0);
@@ -555,9 +564,9 @@ export class Stage {
     const ku = this.kind;
     const t = 1 - Math.exp(-dt / 0.12);
     this.lit.set(
-      lerp(this.lit.x, ku === 'seat' ? 1 : 0.17, t),
-      lerp(this.lit.y, ku === 'four' ? 1 : 0.17, t),
-      lerp(this.lit.z, ku === 'two' ? 1 : 0.17, t),
+      lerp(this.lit.x, ku === 'seat' ? 1.1 : 0.5, t),
+      lerp(this.lit.y, ku === 'four' ? 1.1 : 0.5, t),
+      lerp(this.lit.z, ku === 'two' ? 1.1 : 0.5, t),
     );
     if (near) {
       const come = 1 - step3(1.3, 1.88, u);
@@ -583,7 +592,10 @@ export class Stage {
 
     // light inside
     const dawn = L.uDay.value;
-    const dark = 1 - tun;
+    // the end of the last tunnel comes as light on the wet stone, long before the sea itself
+    const exit = u > 4 ? step3(4.3, 4.64, u) : 0;
+    L.uExit.value = exit;
+    const dark = 1 - tun * (1 - exit * 0.85);
     const s = lerp(0.075, 1.5, dawn) * dark;
     room.u.uSky.value.setRGB(
       lerp(0.55, 1.0, dawn) * s,
@@ -592,14 +604,14 @@ export class Stage {
     );
     const moon = (day ? 0 : 1) * dark * (1 - step3(1.3, 1.7, u)) * 0.16;
     room.u.uMoon.value.setRGB(0.66 * moon, 0.98 * moon, moon);
-    room.u.uAmb.value = lerp(0.6, 1.4, dawn) * lerp(0.35, 1, dark);
+    room.u.uAmb.value = lerp(0.6, 1.4, dawn) * lerp(day ? 0.6 : 0.35, 1, dark);
     room.u.uLamp.value = this.lampNow * lerp(3.6, 0.9, dawn);
     room.u.uEyeIn.value.copy(cam.position);
 
     // glass
     const cold = day
       ? 0.3 * (1 - step3(3.9, 4.15, u)) + 0.05
-      : lerp(0.12, 0.3, step3(1.5, 1.95, u)) * (1 - step3(2.1, 2.35, u));
+      : lerp(0.12, 0.23, step3(1.5, 1.95, u)) * (1 - step3(2.1, 2.35, u));
     // nobody has to wipe: left alone for eight seconds the pane clears by itself
     this.idle = near && !this.fog.touched ? this.idle + dt : 0;
     glass.u.uFog.value = cold * (1 - 0.8 * step3(8, 11, this.idle));
@@ -635,11 +647,24 @@ export class Stage {
     p.uExp.value = lerp(lerp(2.3, 0.38, this.lampNow), 1.0, dawn);
     p.uBloom.value = 0.085;
     p.uDayP.value = dawn;
-    if (u > 2)
-      p.uBlack.value =
-        u < 3 ? step3(0.44, 0.5, f) : u < 4 ? 1 - step3(0.5, 0.58, f) : step3(0.34, 0.5, f);
+    if (u > 2) p.uBlack.value = u < 3 ? step3(0.44, 0.5, f) : u < 4 ? 1 - step3(0.5, 0.56, f) : 0;
     // a breath of light before the picture changes
     if (u > 4) p.uFlash.value = step3(0.635, 0.66, f) * 1.4;
+  }
+
+  private asked = 0;
+  private rests = 0;
+  private toward = 1;
+  /** Nobody is left standing in the dark of a cut: a scroll that stops there is carried to its nearer end. */
+  private settle(dt: number): number {
+    const d = this.target - this.asked;
+    this.asked = this.target;
+    this.rests = Math.abs(d) > 1e-4 ? 0 : this.rests + dt;
+    if (d) this.toward = Math.sign(d);
+    if (this.rests < 0.14) return this.target;
+    for (const [a, b] of CUTS)
+      if (this.target > a && this.target < b) return this.toward > 0 ? b : a;
+    return this.target;
   }
 
   private twinX = 0;
@@ -653,12 +678,12 @@ export class Stage {
     const L = land.u;
     L.uDist.value = this.dist;
     L.uTime.value = still ? 3 : this.time;
-    L.uBlur.value = Math.max(0.004, this.speed / 110);
+    L.uBlur.value = Math.max(0.004, this.speed / 170);
     L.uDay.value = 1;
     L.uCoast.value = 1;
     L.uLake.value = 0;
     L.uFull.value = 1;
-    L.uOwn.value = L.uSnow.value = L.uWire.value = L.uTun.value = 0;
+    L.uExit.value = L.uOwn.value = L.uSnow.value = L.uWire.value = L.uTun.value = 0;
     for (const c of L.uLampC.value) c.set(0, 0, 0);
     this.head.lerp(this.headTo, 1 - Math.exp(-dt / 0.5));
     const oc = this.outCam;
@@ -688,7 +713,7 @@ export class Stage {
     p.uExp.value = 1;
     p.uBloom.value = 0.07;
     p.uDayP.value = 1;
-    const e = 1 - step3(0.66, 0.98, k);
+    const e = 1 - step3(0.66, 0.92, k);
     p.uFlash.value = still ? 0 : e * e * 1.4;
   }
 
