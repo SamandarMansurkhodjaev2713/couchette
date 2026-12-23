@@ -68,10 +68,9 @@ void main(){
  float s=n2(P.zy*420.)*.5+n2(P.zy*130.)*.5;col*=.93+.14*s;rough+=.16*(n2(P.zy*vec2(3.,9.))-.4);
 #elif KIND==2 // brushed metal
  float s=n2(vec2(P.x*14.+P.z*9.,P.y*900.));col*=.90+.16*s;rough+=.12*(s-.5);
-#elif KIND==3 // wool blanket: twill under a raised nap, and two woven stripes near the turned edge
+#elif KIND==3 // wool blanket: twill under a raised nap
  vec2 q=vec2(P.x,P.z-P.y*.8);float tw=twill(q,.0042);float w=n2(q*vec2(900.,520.))*.55+n2(q*170.)*.45;
- float st=smoothstep(.005,.0,abs(abs(P.z-.93)-.035)-.012);col=mix(col,vec3(.70,.62,.52),st);
- col*=(.50+.62*tw)*(.72+.52*w)*(.90+.2*n2(q*9.));N=normalize(N+vec3(w-.5,0.,n2(q*vec2(520.,900.))-.5)*.12);
+ col*=(.50+.62*tw)*(.72+.52*w)*(.90+.2*n2(q*9.));N=normalize(N+vec3(w-.5,0.,n2(q*vec2(520.,900.))-.5)*.03);
  // fibres standing off the surface catch light at a glancing angle
  col*=1.+.9*pow(1.-max(dot(N,V),0.),3.);
 #elif KIND==4 // linen: plain weave and pressed-in creases
@@ -96,6 +95,9 @@ void main(){
   vec3 l=uLampP[i].xyz-P;float k=P.z/(P.z-uLampP[i].z);vec2 h=mix(P.xy,uLampP[i].xy,k);
   float soft=.010+.10*k/(1.-k*.8);float m=smoothstep(soft,-soft,sdWin(h));
   float d2=dot(l,l);vec3 ld=l/sqrt(d2);float nl=max(dot(N,ld),0.);
+#if KIND==3||KIND==4
+  nl=max(dot(N,ld)+.12,0.)/1.12; // light grazing along cloth sinks into it and does not break into flecks
+#endif
 #ifdef THIN
   nl=nl*.7+.38*max(-dot(N,ld),0.)+.10;
 #endif

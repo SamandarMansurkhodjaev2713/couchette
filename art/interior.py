@@ -194,22 +194,38 @@ def grid(w, h, nx_, ny_, fn):
 
 
 def pillow(cx, cy, z, w, h, rz, tilt, seed):
-    a, f1 = grid(w, h, 44, 30, lambda u, t: Vector(((u - 0.5) * w, (t - 0.5) * h, 0.022 + 0.006 * math.sin(seed + u * 9 + t * 5))))
-    b, f2 = grid(w, h, 44, 30, lambda u, t: Vector(((u - 0.5) * w, (t - 0.5) * h, -0.022 + 0.005 * math.sin(seed + u * 6 - t * 8))))
+    """A stuffed case written as a formula: corners stay out, the middle of every side is pulled in by the seam."""
+
+    def skin(half, up):
+        def at(u, t):
+            x, y = 2 * u - 1, 2 * t - 1
+            puff = max(0.0, (1 - abs(x) ** 3.2) * (1 - abs(y) ** 3.2)) ** 0.55
+            px = x * w / 2 * (1 - 0.045 * (1 - y * y))
+            py = y * h / 2 * (1 - 0.06 * (1 - x * x))
+            pull = (1 - puff) * puff * 0.030 * (math.sin(17 * x + seed) + math.sin(13 * y + 2 * seed))
+            dent = 0.022 * math.exp(-((x - 0.1) ** 2 + (y + 0.05) ** 2) / 0.22) if up > 0 else 0
+            soft_ = 0.004 * math.sin(4 * x + 3 * y + seed) * puff
+            return Vector((px, py, up * (0.003 + half * puff) + (pull + soft_ - dent) * (1 if up > 0 else 0.15)))
+
+        return at
+
+    a, f1 = grid(w, h, 44, 30, skin(0.082, 1))
+    b, f2 = grid(w, h, 44, 30, skin(0.030, -1))
     k = len(a)
     bm_edge = []
     for i in range(44):
         bm_edge += [(i + 1, i, k + i, k + i + 1), (30 * 45 + i, 30 * 45 + i + 1, k + 30 * 45 + i + 1, k + 30 * 45 + i)]
     for j in range(30):
         bm_edge += [(j * 45, (j + 1) * 45, k + (j + 1) * 45, k + j * 45), ((j + 1) * 45 + 44, j * 45 + 44, k + j * 45 + 44, k + (j + 1) * 45 + 44)]
-    o = mesh("pillow", a + b, f1 + [tuple(reversed(q)) for q in f2] + bm_edge, sheet)
-    o.location = (cx, cy, z)
-    o.rotation_euler = (tilt, 0.05, rz)
+    o = mesh("pillow", a + b, f1 + [tuple(k + n for n in reversed(q)) for q in f2] + bm_edge, sheet)
+    # it lies on the mattress: the start height is where the blankets are dropped from
+    o.location = (cx, cy, z - 0.13 + 0.056)
+    o.rotation_euler = (tilt * 0.4, 0.02, rz)
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    return cloth(o, 44, pressure=16, mass=0.18, bend=0.25, tension=9, shrink=-0.03)
+    return o
 
 
 col = []

@@ -29,9 +29,15 @@ One line per finding: what was wrong and where, what was done, how it was checke
 
 ## Round 5, light and speed
 
-- Lamp on: the pane still showed the land. The room is brighter, the eye adapts, both panes reflect 16 % at a right angle and more at a slant.
+- Lamp on: the pane still showed the land. The room is brighter, the eye adapts, two panes reflect 16 % at a right angle and more at a slant.
 - Lamp on: wool shone like plastic. Cloth no longer mirrors the bulb.
 - First scroll froze for three seconds while shaders were built. Every scene is now compiled and drawn once in advance; the longest frame fell from 3023 ms to 67 ms.
+
+## Round 6, the light maps
+
+- 22:30 with the lamp on: the blanket was covered in flecks and the right pillow in stripes. Every light map was read upside down, and the lower skin of the pillows repeated the upper one. Both fixed, the compartment baked again. Checked by drawing each part of the light on its own.
+- The same frame: a woven stripe spread into a grey patch over the fold. Removed.
+- Light maps used four channels for one value and the shadow map was a square of 4096. Textures now take 98.6 MB on a computer and 41.4 MB on a phone, see [MEMORY.md](MEMORY.md).
 
 ## Still weak
 

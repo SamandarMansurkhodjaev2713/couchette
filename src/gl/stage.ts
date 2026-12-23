@@ -176,8 +176,8 @@ export class Stage {
       picture(`${n}-room`, false),
       picture(`${n}-curtain`, false),
       picture(`${n}-bed`, false),
-      picture(few ? 'passing-s' : 'passing', true),
-      picture('passing-lit', false),
+      picture(few ? 'passing-s' : 'passing', true, true),
+      picture('passing-lit', false, true),
       model('twin'),
       picture('twin', false),
     ]);
@@ -505,7 +505,7 @@ export class Stage {
     const moon = (day ? 0 : 1) * dark * (1 - step3(1.3, 1.7, u)) * 0.16;
     room.u.uMoon.value.setRGB(0.66 * moon, 0.98 * moon, moon);
     room.u.uAmb.value = lerp(0.6, 1.4, dawn) * lerp(0.35, 1, dark);
-    room.u.uLamp.value = this.lampNow * lerp(2.5, 0.9, dawn);
+    room.u.uLamp.value = this.lampNow * lerp(3.6, 0.9, dawn);
     room.u.uEyeIn.value.copy(cam.position);
 
     // glass
@@ -544,7 +544,7 @@ export class Stage {
     this.toMain(this.inner, cam);
 
     const p = this.post.u;
-    p.uExp.value = lerp(lerp(2.3, 0.74, this.lampNow), 1.0, dawn);
+    p.uExp.value = lerp(lerp(2.3, 0.38, this.lampNow), 1.0, dawn);
     p.uBloom.value = 0.085;
     p.uDayP.value = dawn;
     if (u > 2)
