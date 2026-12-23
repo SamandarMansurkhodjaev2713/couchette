@@ -1,0 +1,111 @@
+/* The timetable is one sheet with four creases. Leaves turn on their shared edges, so the sheet
+   never tears; each leaf shades by its angle to the light. */
+.fold {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--lacquer);
+  color: var(--enamel);
+  overflow: hidden auto;
+}
+.fold[open] {
+  display: grid;
+  grid-template-rows: auto minmax(320px, 1fr);
+}
+.fold::backdrop {
+  background: var(--lacquer);
+}
+.fold-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px 40px;
+  align-items: end;
+  padding: 26px var(--edge) 24px;
+}
+.fold-head h2 {
+  font-size: clamp(40px, 5vw, 84px);
+}
+.fold-head p {
+  max-width: 24em;
+}
+.fold-close {
+  align-self: start;
+  min-height: 48px;
+  padding: 4px 18px 0;
+  border: 0;
+  background: var(--rose);
+  color: var(--ink);
+  font-weight: 760;
+  cursor: pointer;
+}
+.fold-close:hover {
+  background: #fff;
+}
+.fold-leaves {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  perspective: 1800px;
+  padding: 0 0 0 var(--edge);
+  overflow: hidden;
+}
+.leaf {
+  --a: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: space-between;
+  padding: 30px 22px 30px 26px;
+  background: var(--enamel);
+  color: var(--ink);
+  text-decoration: none;
+  transform-origin: 0 50%;
+  transform: translateX(calc(var(--i) * -100%)) rotateY(0deg);
+  filter: brightness(0.6);
+  border-left: 1px solid #a9bab3;
+  transition:
+    transform 0.36s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.36s;
+  z-index: calc(5 - var(--i));
+}
+.leaf:nth-child(even) {
+  background: #d0ddd7;
+}
+.fold.open .leaf {
+  transform: none;
+  filter: none;
+  transition-duration: calc(0.32s + var(--i) * 0.09s);
+}
+.leaf time {
+  font-weight: 640;
+  font-size: 20px;
+}
+.leaf b {
+  align-self: end;
+  font-size: clamp(26px, 2.9vw, 50px);
+  font-weight: 860;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  overflow-wrap: break-word;
+}
+.leaf span {
+  margin-top: 12px;
+  min-height: 2.9em;
+}
+.leaf:hover,
+.leaf:focus-visible {
+  background: var(--rose);
+}
+.leaf:focus-visible {
+  outline: 4px solid var(--cloth);
+  outline-offset: -8px;
+}
+.leaf[aria-current] b {
+  text-decoration: underline;
+  text-decoration-thickness: 5px;
+  text-underline-offset: 8px;
+}

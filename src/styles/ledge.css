@@ -1,0 +1,207 @@
+/* the sill under the window: lamp, the line of the night, the ticket in its holder */
+.ledge {
+  position: fixed;
+  z-index: 15;
+  inset: auto 0 0;
+  height: var(--ledge);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(18px, 2.6vw, 44px);
+  padding: 0 0 0 var(--edge);
+  background: var(--lacquer);
+  box-shadow: inset 0 3px 0 #a9b4b1;
+}
+.ledge-lamp {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lamp {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #04100f;
+  box-shadow:
+    inset 0 0 0 3px #9aa6a3,
+    inset 0 0 0 5px #04100f;
+  cursor: pointer;
+}
+.lamp i {
+  position: absolute;
+  inset: 13px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #0000 36%, #d9e2de 36% 64%, #0000 64%), #2a3a38;
+  transform: rotate(0deg);
+  transition: transform 0.16s cubic-bezier(0.3, 1.8, 0.6, 1);
+}
+.lamp[aria-pressed='true'] i {
+  transform: rotate(90deg);
+  background: linear-gradient(90deg, #0000 36%, #ffe0b0 36% 64%, #0000 64%), #6b4526;
+}
+.lamp:hover {
+  box-shadow:
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 5px #04100f;
+}
+.clock {
+  display: grid;
+  width: 10.6em;
+  font-size: 16px;
+  line-height: 1.15;
+}
+.clock time {
+  font-size: 33px;
+  font-weight: 860;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.line {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  align-items: stretch;
+}
+.line::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: calc(100% / 6 - 9px);
+  top: 27px;
+  height: 8px;
+  border-block: 2.5px solid #9fb1ad;
+}
+.line ol {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+.line a {
+  position: relative;
+  display: block;
+  height: 100%;
+  padding: 50px 4px 0 0;
+  font-size: 16px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.line a time {
+  font-weight: 820;
+  margin-right: 6px;
+}
+.line a::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3.5px solid var(--enamel);
+  background: var(--lacquer);
+}
+.line .past::before {
+  background: var(--enamel);
+}
+.line a:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.line-train {
+  position: absolute;
+  top: 21px;
+  left: calc(var(--u, 0) * 100% / 6 - 12px);
+  width: 52px;
+  height: 20px;
+  border-radius: 3px 9px 4px 3px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 5px / 100% 0 no-repeat,
+    repeating-linear-gradient(90deg, #0000 0 5px, #ffe3bd 5px 11px) 4px 5px / 36px 6px no-repeat,
+    var(--signal);
+  pointer-events: none;
+}
+
+.ticket {
+  position: relative;
+  display: block;
+  width: 316px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--lacquer-deep);
+}
+.ticket-paper {
+  --hole: 0px;
+  position: absolute;
+  inset: 0 18px 0 18px;
+  display: grid;
+  align-content: center;
+  padding: 0 22px;
+  background: var(--rose);
+  clip-path: inset(-20px 0 0);
+  mask: radial-gradient(
+    circle at calc(100% - 26px) 26px,
+    #0000 var(--hole),
+    #000 calc(var(--hole) + 0.7px)
+  );
+  transition:
+    transform 0.22s var(--slide),
+    background 0.15s;
+}
+.ticket b {
+  font-size: 25px;
+  font-weight: 860;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  padding-right: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.ticket-hole {
+  position: absolute;
+  right: 17px;
+  top: 17px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* the holder: a bent steel lip that keeps the lower edge */
+.ticket-clip {
+  position: absolute;
+  inset: auto 8px 0;
+  height: 13px;
+  background: linear-gradient(#eef3f1, #8d9896 30%, #5e6866 78%, #aeb8b5);
+  border-radius: 3px 3px 0 0;
+}
+.ticket:hover .ticket-paper,
+.ticket:focus-visible .ticket-paper {
+  transform: translateY(-14px);
+  background: #f8c6b5;
+}
+.ticket:active .ticket-paper {
+  --hole: 9px;
+  transform: translateY(-10px);
+}
+.ticket:focus-visible {
+  outline-offset: -3px;
+}
+.ledge-short {
+  grid-template-columns: 1fr auto;
+}
+.ledge-note {
+  align-self: center;
+  font-weight: 760;
+  line-height: 1.25;
+}

@@ -1,0 +1,244 @@
+.page {
+  position: relative;
+}
+/* inner pages scroll under the header, so there it stands on a full strip of lacquer */
+body:not(.is-home, .is-missing) .top {
+  background: var(--lacquer);
+  box-shadow: 0 3px 0 #a9b4b1;
+}
+.page-head {
+  padding: clamp(110px, 16vh, 170px) var(--edge) 36px;
+  display: grid;
+  gap: 18px;
+}
+.page-head h1 {
+  font-size: clamp(56px, 12.4vw, 214px);
+  line-height: 0.8;
+  letter-spacing: -0.065em;
+  margin-left: -0.05em;
+}
+.page-head p {
+  font-size: clamp(20px, 1.9vw, 28px);
+  line-height: 1.3;
+  max-width: 26em;
+}
+.is-compartments {
+  background: var(--lacquer);
+}
+
+/* one compartment per screen, on the colour of its own cloth */
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  min-height: min(100svh, 820px);
+  background: var(--lacquer-lit);
+}
+.room img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  display: block;
+}
+.room-text {
+  align-self: center;
+  padding: 48px var(--edge) 44px clamp(24px, 3.4vw, 60px);
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.room h2 {
+  font-size: clamp(44px, 5.4vw, 96px);
+}
+.room-price {
+  font-size: 26px;
+  font-weight: 760;
+}
+.room-four {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  background: var(--rose);
+  color: var(--ink);
+}
+.room-four img {
+  order: 2;
+}
+.room-four .room-text {
+  padding: 48px clamp(24px, 3.4vw, 60px) 44px var(--edge);
+}
+.room-two {
+  background: var(--cloth);
+  color: #fff;
+}
+.room-two .punch {
+  background: var(--lacquer);
+}
+.room table,
+.facts {
+  width: 100%;
+}
+.room th,
+.room td,
+.facts th,
+.facts td {
+  padding: 13px 16px 9px 0;
+  border-top: 1.5px solid color-mix(in srgb, currentColor 34%, transparent);
+  vertical-align: top;
+}
+.room th {
+  width: 9.4em;
+}
+
+.page-route {
+  background: var(--cloth);
+  color: #fff;
+}
+.profile-wrap {
+  overflow-x: auto;
+  background: var(--rose);
+  color: var(--ink);
+}
+.profile {
+  display: block;
+  width: 100%;
+  min-width: 860px;
+  height: auto;
+}
+.profile .mass {
+  fill: var(--rose-deep);
+}
+.profile .rail {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.profile circle {
+  fill: var(--rose);
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+.profile text {
+  font: 560 19px Overpass;
+  fill: var(--ink);
+}
+.profile .t {
+  font-weight: 860;
+  font-size: 27px;
+  letter-spacing: -0.03em;
+}
+.facts {
+  max-width: 1100px;
+  margin: 0 var(--edge);
+  width: calc(100% - 2 * var(--edge));
+}
+.page-route {
+  padding-bottom: 80px;
+}
+.profile-wrap {
+  margin-bottom: 46px;
+}
+.facts th {
+  width: 11em;
+}
+
+.page-dining {
+  background: var(--lacquer);
+}
+.table-top {
+  position: relative;
+  height: min(56svh, 62vw);
+  overflow: hidden;
+}
+.table-top img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.page-dining .page-head {
+  padding-top: 44px;
+}
+.menus {
+  display: grid;
+  grid-template-columns: 6fr 5fr 5fr;
+  background: var(--rose);
+  color: var(--ink);
+}
+.menus section {
+  padding: 40px var(--edge) 44px;
+  border-left: 1px solid #c9806b;
+}
+.menus section:first-child {
+  border: 0;
+}
+.menus h2 {
+  font-size: clamp(32px, 3.2vw, 54px);
+  margin-bottom: 20px;
+}
+.menus li {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 0 9px;
+  border-top: 1.5px solid #0a242340;
+}
+.page-note {
+  padding: 34px var(--edge) 60px;
+  max-width: 44em;
+}
+
+.foot {
+  position: relative;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1.1fr;
+  gap: 28px 60px;
+  align-items: end;
+  padding: 64px var(--edge) 48px;
+  background: var(--lacquer-lit);
+}
+.foot-line {
+  font-size: clamp(34px, 4vw, 64px);
+  font-weight: 860;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+}
+.foot caption {
+  text-align: left;
+  font-weight: 760;
+  padding-bottom: 6px;
+}
+.foot th,
+.foot td {
+  padding: 9px 20px 6px 0;
+  border-top: 1.5px solid #ffffff55;
+  font-weight: 480;
+}
+.foot-demo {
+  font-size: 17px;
+}
+.foot-demo a {
+  display: inline-block;
+  padding: 11px 0;
+}
+
+/* the halt where nobody stops */
+.is-missing {
+  --ledge: 0px;
+}
+.lost {
+  position: relative;
+  z-index: 5;
+  min-height: 100svh;
+  display: grid;
+  align-items: end;
+  justify-items: start;
+  padding: 90px var(--edge) var(--edge);
+}
+.lost .plate h1 {
+  font-size: clamp(40px, 5.6vw, 92px);
+  max-width: 9.5em;
+}
+.lost .punch {
+  margin-top: 4px;
+}

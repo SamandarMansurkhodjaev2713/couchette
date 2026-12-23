@@ -1,0 +1,365 @@
+/* The phone is its own staging: the window stands upright, one paper at a time, thumb below. */
+@media (max-width: 760px) {
+  :root {
+    --ledge: calc(104px + env(safe-area-inset-bottom));
+    --edge: 16px;
+  }
+  .brand {
+    height: 50px;
+    font-size: 23px;
+    padding: 5px 14px 0;
+  }
+  .top .tab {
+    height: 46px;
+    padding: 3px 12px 0;
+  }
+  .top .tab-paper {
+    height: 50px;
+  }
+  .top [data-sound] {
+    display: none;
+  }
+  .ledge {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-rows: 40px 64px;
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
+  .ledge-lamp {
+    grid-row: 2;
+    justify-content: center;
+    background: var(--lacquer);
+  }
+  .lamp {
+    width: 48px;
+    height: 48px;
+  }
+  .clock {
+    position: absolute;
+    left: 16px;
+    top: 9px;
+    width: auto;
+  }
+  .clock time {
+    font-size: 23px;
+  }
+  .clock span {
+    display: none;
+  }
+  .line {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    margin: 0 4px 0 92px;
+  }
+  .line::before {
+    top: 17px;
+    left: 20px;
+    right: 20px;
+  }
+  .line a {
+    padding: 0;
+    height: 44px;
+    margin-top: -2px;
+    font-size: 0;
+  }
+  .line a::before {
+    left: calc(50% - 8px);
+    top: 14px;
+    width: 16px;
+    height: 16px;
+    border-width: 3px;
+  }
+  .line-train {
+    top: 13px;
+    width: 34px;
+    height: 16px;
+    left: calc((var(--u, 0) + 0.5) * 100% / 6 - 17px);
+    background:
+      repeating-linear-gradient(90deg, #0000 0 4px, #ffe3bd 4px 8px) 3px 4px / 24px 5px no-repeat,
+      var(--signal);
+  }
+  .ticket {
+    grid-row: 2;
+    grid-column: 2;
+    width: auto;
+  }
+  .ticket-paper {
+    inset: 4px 14px 0 4px;
+    padding: 0 16px 6px;
+  }
+  .ticket b {
+    font-size: 21px;
+  }
+  .ticket-hole {
+    top: 11px;
+  }
+  .ledge-short {
+    --ledge: calc(68px + env(safe-area-inset-bottom));
+    grid-template-columns: 1fr;
+    grid-template-rows: 68px;
+    height: var(--ledge);
+  }
+  .is-compartments,
+  .is-route,
+  .is-dining {
+    --ledge: calc(68px + env(safe-area-inset-bottom));
+  }
+  .is-booking {
+    --ledge: 0px;
+  }
+  .is-booking .ledge {
+    display: none;
+  }
+  .ledge-short .ledge-note {
+    display: none;
+  }
+  .ledge-short .ticket {
+    grid-area: 1 / 1;
+  }
+  .ledge-short .ticket-paper {
+    inset: 4px 12px 0;
+  }
+
+  .stop {
+    height: 250lvh;
+  }
+  .stop-0 {
+    height: 200lvh;
+  }
+  .stop-5 {
+    height: 190lvh;
+  }
+  .js .night .slip:not(.strip) {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+  .slip h2 {
+    font-size: clamp(32px, 9.6vw, 44px);
+  }
+  .plate {
+    padding: 28px 34px 24px;
+  }
+  .bolt {
+    width: 10px;
+    height: 10px;
+  }
+  .plate h1 {
+    font-size: clamp(38px, 11.9vw, 52px);
+  }
+  .plate h1 .run {
+    gap: 0.2em;
+  }
+  .plate p {
+    margin-top: 10px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .card,
+  .sign {
+    padding: 24px 24px 18px;
+    gap: 10px;
+  }
+  .strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 18px 16px 16px;
+  }
+  .strip-text {
+    grid-row: auto;
+  }
+  .strip-text p,
+  .strip .strip-more {
+    display: none;
+  }
+  .kinds {
+    gap: 6px;
+  }
+  .kind-card {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding: 14px 10px 8px;
+    min-height: 76px;
+  }
+  .kind-card b {
+    font-size: 18px;
+  }
+  .kind-card i {
+    font-size: 16px;
+  }
+  .sheet {
+    padding: 20px 18px 8px;
+  }
+  .sheet h2 {
+    font-size: 31px;
+    margin-bottom: 10px;
+  }
+  .nights {
+    font-size: 16px;
+  }
+  .nights caption {
+    display: none;
+  }
+  .nights th,
+  .nights td {
+    padding-right: 6px;
+  }
+  .nights thead th {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .sheet .small {
+    display: none;
+  }
+  .arrive {
+    padding: 22px 22px 22px;
+  }
+  .arrive h2 {
+    font-size: clamp(36px, 11vw, 48px);
+  }
+  .arrive-form {
+    grid-template-columns: 1fr;
+    margin-top: 16px;
+  }
+  .arrive-form label {
+    grid-column: 1;
+  }
+
+  .fold[open] {
+    grid-template-rows: auto minmax(430px, 1fr);
+  }
+  .fold-head {
+    grid-template-columns: 1fr auto;
+    padding: 16px 16px 14px;
+  }
+  .fold-head p {
+    grid-column: 1 / 3;
+    font-size: 16px;
+  }
+  .fold-leaves {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(5, 1fr);
+    padding: 0;
+  }
+  .leaf {
+    grid-template: auto auto / auto 1fr;
+    align-content: center;
+    gap: 0 16px;
+    padding: 10px 16px 6px;
+    transform-origin: 50% 0;
+    transform: translateY(calc(var(--i) * -100%));
+    border: 0;
+    border-top: 1px solid #a9bab3;
+  }
+  .leaf time {
+    font-size: 18px;
+    align-self: baseline;
+    padding-top: 6px;
+  }
+  .leaf b {
+    font-size: 30px;
+  }
+  .leaf span {
+    grid-column: 2;
+    margin: 0;
+    min-height: 0;
+    font-size: 16px;
+  }
+
+  .page-head {
+    padding: 92px 16px 26px;
+  }
+  .page-head h1 {
+    font-size: clamp(44px, 15.4vw, 74px);
+  }
+  .is-compartments .page-head h1 {
+    font-size: clamp(38px, 13.4vw, 62px);
+  }
+  :lang(ru).page-booking .page-head h1,
+  .page-booking .page-head h1 {
+    font-size: clamp(42px, 14vw, 64px);
+  }
+  .room,
+  .room-four {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .room img {
+    order: 0;
+    height: 56svh;
+  }
+  .room-text,
+  .room-four .room-text {
+    padding: 26px 16px 38px;
+  }
+  .room th {
+    width: 7.4em;
+  }
+  .table-top {
+    height: 62svh;
+  }
+  .table-top img {
+    object-position: 46% 50%;
+  }
+  .menus {
+    grid-template-columns: 1fr;
+  }
+  .menus section {
+    padding: 28px 16px 26px;
+    border: 0;
+    border-top: 1px solid #c9806b;
+  }
+  .facts th {
+    width: 7.6em;
+  }
+  .page-note {
+    padding: 26px 16px 44px;
+  }
+  .foot {
+    grid-template-columns: 1fr;
+    padding: 40px 16px 34px;
+  }
+  .desk {
+    grid-template-columns: 1fr;
+  }
+  .view {
+    order: -1;
+    height: 46svh;
+  }
+  .view img {
+    position: static;
+    height: 100%;
+  }
+  .form {
+    padding: 28px 16px 36px;
+  }
+  .form .kinds {
+    grid-template-columns: 1fr;
+  }
+  .form .kind-card {
+    display: flex;
+    min-height: 56px;
+    padding: 15px 14px 8px;
+  }
+  .punch-big {
+    justify-self: stretch;
+  }
+  .printed {
+    padding: 26px 24px 22px;
+  }
+  .done {
+    padding-top: 26px;
+  }
+}
+@media (max-width: 360px) {
+  .plate h1 {
+    font-size: 36px;
+  }
+  .kind-card b {
+    font-size: 16px;
+  }
+  .nights {
+    font-size: 15px;
+  }
+}

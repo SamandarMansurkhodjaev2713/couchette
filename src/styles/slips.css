@@ -1,0 +1,357 @@
+/* Scroll length of the night. The papers themselves stand on the ledge. */
+.night {
+  position: relative;
+  z-index: 5;
+  pointer-events: none;
+}
+.stop {
+  height: 230svh;
+}
+.stop-0 {
+  height: 190svh;
+}
+.stop-5 {
+  height: 175svh;
+}
+.slip {
+  --k: 1;
+  pointer-events: auto;
+}
+.js .night .slip {
+  position: fixed;
+  bottom: var(--ledge);
+  left: var(--edge);
+  transform: translateY(calc((1 - var(--k)) * 104%));
+}
+.js .night .slip.away {
+  opacity: 0;
+  pointer-events: none;
+}
+html:not(.js) .stop {
+  height: auto;
+  padding: 90px var(--edge) 40px;
+}
+html:not(.js) .scene {
+  position: absolute;
+  height: 100svh;
+}
+.slip h2 {
+  font-size: clamp(38px, 4.2vw, 68px);
+}
+
+/* 21:04: the board that hangs on the side of the carriage */
+.plate {
+  position: relative;
+  padding: 26px 38px 24px;
+  background: var(--enamel);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 7px var(--enamel),
+    inset 0 0 0 10px var(--lacquer);
+}
+.plate h1 {
+  font-size: clamp(50px, 6.1vw, 104px);
+  line-height: 0.9;
+  font-weight: 880;
+}
+.plate h1 .run {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.42em;
+}
+.plate p {
+  margin-top: 14px;
+  font-size: clamp(18px, 1.5vw, 22px);
+  font-weight: 560;
+}
+.bolt {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background:
+    linear-gradient(35deg, #0000 43%, #26302f 43% 57%, #0000 57%),
+    linear-gradient(145deg, #f4f8f6, #7f8a87);
+}
+.bolt:nth-of-type(1) {
+  left: 15px;
+  top: 15px;
+}
+.bolt:nth-of-type(2) {
+  right: 15px;
+  top: 15px;
+  rotate: 70deg;
+}
+.bolt:nth-of-type(3) {
+  left: 15px;
+  bottom: 15px;
+  rotate: 130deg;
+}
+.bolt:nth-of-type(4) {
+  right: 15px;
+  bottom: 15px;
+  rotate: 20deg;
+}
+
+/* 22:30: a menu card */
+.card {
+  width: min(420px, 100vw - 2 * var(--edge));
+  padding: 30px 32px 20px;
+  background:
+    linear-gradient(90deg, #0000 calc(50% - 1px), #d9907b88 50%, #0000 calc(50% + 1px)), var(--rose);
+  color: var(--ink);
+  display: grid;
+  gap: 16px;
+}
+.js .night .card {
+  left: auto;
+  right: var(--edge);
+}
+
+/* 00:15: three windows, three cards under them */
+.js .night .strip {
+  left: 0;
+  right: 0;
+}
+.strip {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.85fr) minmax(0, 1.9fr);
+  gap: 12px clamp(20px, 3vw, 56px);
+  padding: 22px var(--edge) 18px;
+  background: var(--cloth);
+  color: #fff;
+}
+.strip h2 {
+  font-size: clamp(32px, 3.1vw, 50px);
+}
+.strip-text {
+  grid-row: 1 / 3;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.strip-text p,
+.strip-more {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.kinds legend {
+  font-weight: 740;
+  margin-bottom: 8px;
+}
+.kind {
+  position: relative;
+  cursor: pointer;
+}
+.kind input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.kind-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 12px;
+  height: 100%;
+  min-height: 62px;
+  padding: 17px 18px 11px;
+  background: #72291d;
+  color: #fff;
+  box-shadow: inset 0 5px 0 #4d1a11;
+  transition: background 0.12s;
+}
+.kind-card b {
+  font-size: 23px;
+  font-weight: 820;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.kind-card i {
+  font-style: normal;
+}
+.kind:hover .kind-card {
+  background: #5d2016;
+}
+/* the lamp over the chosen compartment */
+.kind input:checked + .kind-card {
+  background: #ffe2b8;
+  color: var(--ink);
+  box-shadow: inset 0 5px 0 #fff6e4;
+}
+.kind input:focus-visible + .kind-card {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+/* 03:00: a page of the timetable book */
+.sheet {
+  width: min(560px, 100vw - 2 * var(--edge));
+  padding: 26px 30px 18px;
+  background: var(--enamel);
+  color: var(--ink);
+}
+.js .night .sheet {
+  left: auto;
+  right: var(--edge);
+}
+.sheet h2 {
+  font-size: clamp(34px, 3.4vw, 54px);
+  margin-bottom: 16px;
+}
+.nights {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.nights caption {
+  text-align: left;
+  font-weight: 740;
+  padding-bottom: 6px;
+}
+.nights th,
+.nights td {
+  height: 44px;
+  padding: 2px 10px 0 0;
+  border-top: 1.5px solid #0a24232e;
+  white-space: nowrap;
+}
+.nights thead th {
+  height: 34px;
+  font-weight: 560;
+  border-top: 3px solid var(--ink);
+}
+.nights td:last-child,
+.nights th:last-child {
+  padding-right: 0;
+}
+.nights a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.nights a:hover {
+  text-decoration-thickness: 4px;
+}
+.nights .gone {
+  color: #4c605c;
+}
+
+/* 05:50: engraved on a lacquered door sign */
+.sign {
+  width: min(480px, 100vw - 2 * var(--edge));
+  padding: 28px 32px 26px;
+  background: var(--lacquer);
+  color: var(--enamel);
+  display: grid;
+  gap: 14px;
+}
+
+/* 07:12 */
+.arrive {
+  width: min(660px, 100vw - 2 * var(--edge));
+  padding: 30px 34px 30px;
+  background: var(--rose);
+  color: var(--ink);
+}
+.arrive h2 {
+  font-size: clamp(44px, 5.4vw, 88px);
+  line-height: 0.88;
+}
+.arrive-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin-top: 24px;
+}
+.arrive-form label {
+  grid-column: 1 / 3;
+  font-weight: 700;
+}
+.arrive-form input {
+  min-width: 0;
+  min-height: 56px;
+  padding: 5px 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  font-size: 22px;
+  font-weight: 680;
+}
+.arrive :focus-visible,
+.plate :focus-visible,
+.sheet :focus-visible,
+.card :focus-visible,
+.form :focus-visible {
+  outline-color: var(--lacquer);
+}
+
+/* low windows: the paper must leave the picture its half */
+@media (max-height: 640px) and (min-width: 761px) {
+  :root {
+    --ledge: 76px;
+  }
+  .slip h2 {
+    font-size: 32px;
+  }
+  .plate h1 {
+    font-size: 48px;
+  }
+  .plate {
+    padding: 20px 32px 16px;
+  }
+  .nights th,
+  .nights td,
+  .nights a {
+    height: 32px;
+    min-height: 32px;
+  }
+  .sheet {
+    padding: 16px 26px 8px;
+    width: 600px;
+  }
+  .sheet h2 {
+    font-size: 30px;
+    margin-bottom: 8px;
+  }
+  .arrive h2 {
+    font-size: 46px;
+  }
+  .line a {
+    padding-top: 42px;
+  }
+  .line a::before {
+    top: 16px;
+  }
+  .line::before {
+    top: 21px;
+  }
+  .line-train {
+    top: 15px;
+  }
+}
+@media (max-width: 1180px) and (min-width: 761px) {
+  .clock span {
+    display: none;
+  }
+  .clock {
+    width: auto;
+  }
+  .line a span {
+    display: none;
+  }
+  .ticket {
+    width: 270px;
+  }
+}
