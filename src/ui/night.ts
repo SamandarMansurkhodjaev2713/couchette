@@ -4,7 +4,7 @@ import type { Stage } from '../gl/stage';
 import { choice, choose, watch } from '../state/choice';
 import { euro, free, iso, KINDS, nice, plus, price, today } from '../state/nights';
 import { once } from '../state/store';
-import { $, $$, calm, clamp, copy, ease, lang } from './dom';
+import { chip, $, $$, calm, clamp, copy, ease, lang } from './dom';
 
 const MINUTES = [21 * 60 + 4, 22 * 60 + 30, 24 * 60 + 15, 27 * 60, 29 * 60 + 50, 31 * 60 + 12];
 
@@ -224,11 +224,7 @@ export function night(): void {
     still(Math.max(0, now));
   };
   const start = async (): Promise<void> => {
-    const probe = document
-      .createElement('canvas')
-      .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    if (!probe) return giveUp();
-    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!chip()) return giveUp();
     const tall = innerWidth / innerHeight < 0.8;
     const few = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
     const { Stage } = await import('../gl/stage');

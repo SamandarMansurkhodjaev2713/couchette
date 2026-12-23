@@ -1,12 +1,9 @@
-import { calm, $ } from './dom';
+import { calm, chip, $ } from './dom';
 
 /** The halt at the wrong address: the same window, one lamp goes by, nobody stops. */
 export async function lost(): Promise<void> {
   const canvas = $<HTMLCanvasElement>('[data-stage]');
-  if (
-    !document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-  )
-    return;
+  if (!chip()) return;
   const { Stage } = await import('../gl/stage');
   const tall = innerWidth / innerHeight < 0.8;
   const s = new Stage({ canvas, tall, few: innerWidth < 760, still: calm.matches, intro: false });

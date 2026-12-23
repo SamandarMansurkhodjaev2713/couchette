@@ -19,3 +19,15 @@ export const ease = (a: number, b: number, x: number): number => {
   const k = clamp((x - a) / (b - a));
   return k * k * (3 - 2 * k);
 };
+
+/** Is there a real graphics chip? Drawing this scene on the processor would freeze the page. */
+export function chip(): boolean {
+  const gl = document
+    .createElement('canvas')
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}

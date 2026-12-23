@@ -142,6 +142,21 @@ test('no WebGL: own frames and the whole text stay', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a processor pretending to be a graphics chip gets the still frames', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name: number): unknown {
+      return name === 0x9246 || name === this.RENDERER
+        ? 'Google SwiftShader'
+        : read.call(this, name);
+    };
+  });
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveClass(/flat/);
+  await goto(page, 3);
+  await expect(page.locator('.still img')).toHaveAttribute('src', /pass/);
+});
+
 test('reduced motion keeps the order and the path', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: baseURL ?? '' });
   const page = await context.newPage();
