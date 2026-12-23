@@ -71,7 +71,7 @@ void main(){
 #elif KIND==3 // wool blanket: twill under a raised nap, and two woven stripes near the turned edge
  vec2 q=vec2(P.x,P.z-P.y*.8);float tw=twill(q,.0042);float w=n2(q*vec2(900.,520.))*.55+n2(q*170.)*.45;
  float st=smoothstep(.005,.0,abs(abs(P.z-.93)-.035)-.012);col=mix(col,vec3(.70,.62,.52),st);
- col*=(.50+.62*tw)*(.72+.52*w)*(.90+.2*n2(q*9.));N=normalize(N+vec3(w-.5,0.,n2(q*vec2(520.,900.))-.5)*.34);
+ col*=(.50+.62*tw)*(.72+.52*w)*(.90+.2*n2(q*9.));N=normalize(N+vec3(w-.5,0.,n2(q*vec2(520.,900.))-.5)*.12);
  // fibres standing off the surface catch light at a glancing angle
  col*=1.+.9*pow(1.-max(dot(N,V),0.),3.);
 #elif KIND==4 // linen: plain weave and pressed-in creases
@@ -112,6 +112,9 @@ void main(){
  vec3 env=vec3(.0025,.004,.004)+uLampTint*uLamp*.10*smoothstep(-.4,1.,R.y)+uTwin*.05;
  if(R.z<-.02){float k=P.z/-R.z;vec2 h=P.xy+R.xy*k;env+=(uSky*.55+skyCol(normalize(vec3(R.xy,-abs(R.z))))*uAmb*.8+uTwin*.5)*smoothstep(rough*.5+.02,-rough*.5-.02,sdWin(h));}
  vec3 bl=uBulb-P;vec3 bd=normalize(bl);float bh=max(dot(R,bd),0.);env+=uLampTint*uLamp*pow(bh,2./(pow(rough,3.)+.002))*2.4;
+#if KIND==3||KIND==4||KIND==6||KIND==7
+ env*=.08;sp*=.1; // cloth scatters, it does not mirror the bulb
+#endif
  vec3 c=dif+env*F*mix(vec3(1),col*1.4,uMetal)*(.35+.65*ao)+sp*F*2.;
 #if KIND==9 // the bulb itself
  c=uLampTint*(uLamp*9.+.02)*step(P.x,0.)+uLampTint*.02;

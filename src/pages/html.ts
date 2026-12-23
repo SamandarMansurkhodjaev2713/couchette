@@ -46,7 +46,7 @@ const header = (
 
 const menu = (
   c: Ctx,
-): string => `<dialog class="fold" id="timetable" aria-labelledby="fold-title"><div class="fold-head"><h2 id="fold-title">${c.t.menu.title}</h2><p>${c.t.menu.note}</p><button type="button" class="fold-close" data-menu-close>${c.t.menu.close}</button></div>
+): string => `<dialog class="fold" id="timetable" aria-labelledby="fold-title"><div class="fold-head"><h2 id="fold-title">${c.t.menu.title}</h2><p>${c.t.menu.note}</p><button type="button" class="tab fold-sound" data-sound aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button><button type="button" class="fold-close" data-menu-close>${c.t.menu.close}</button></div>
 <nav class="fold-leaves" aria-label="${c.t.menu.title}">${c.t.menu.items
   .map(
     ([id, name, note], i) =>

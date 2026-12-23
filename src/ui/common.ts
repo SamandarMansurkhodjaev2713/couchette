@@ -80,15 +80,20 @@ function menu(): void {
   });
 }
 
+/** The switch hangs in the header; on a phone it lives in the timetable, so there are two of them. */
 function sound(): void {
-  const b = $('[data-sound]');
-  b.addEventListener('click', () => {
-    const on = b.getAttribute('aria-pressed') !== 'true';
-    b.setAttribute('aria-pressed', String(on));
-    b.textContent = (on ? b.dataset.on : b.dataset.off) ?? '';
-    if (on) void rails.start();
-    else rails.stop();
-  });
+  const all = $$('[data-sound]');
+  all.forEach((b) =>
+    b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      all.forEach((x) => {
+        x.setAttribute('aria-pressed', String(on));
+        x.textContent = (on ? x.dataset.on : x.dataset.off) ?? '';
+      });
+      if (on) void rails.start();
+      else rails.stop();
+    }),
+  );
 }
 
 function ticket(): void {

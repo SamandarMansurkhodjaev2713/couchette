@@ -47,6 +47,16 @@
 .fold-close:hover {
   background: #fff;
 }
+.fold-sound {
+  display: none;
+}
+@media (max-width: 760px) {
+  .fold-sound {
+    display: grid;
+    align-self: end;
+    background: var(--lacquer-lit);
+  }
+}
 .fold-leaves {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
