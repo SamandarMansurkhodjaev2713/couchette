@@ -1,0 +1,49 @@
+# Motion
+
+**Law: mass on rails.** A forty-tonne carriage never starts or stops at once, sways on its springs, and is struck by every rail joint. Constants live in `src/gl/ride.ts`, `src/gl/valley.ts` and `src/gl/stage.ts`.
+
+## Numbers
+
+| Quantity                                   | Value                                               | Where it comes from                                                          |
+| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Cruise                                     | 25 m/s (90 km/h)                                    | A night train on a mountain line                                             |
+| Speed on screen of a thing at distance _z_ | `v / z` rad/s                                       | 6.4 m post: 3.9 rad/s, crosses the pane in 0.35 s. 1.5 km shore: 0.017 rad/s |
+| Roll                                       | 0.30° at 1.6 s plus 0.16° at 2.7 s                  | Two periods, so the sway never repeats visibly                               |
+| Side play                                  | 7.5 mm at 1.6 s, a quarter period ahead of the roll | The body leans after it is pushed                                            |
+| Rail length                                | 36 m                                                | One double knock every 1.44 s at cruise                                      |
+| Double knock                               | 2.56 m wheelbase: 0.10 s apart                      | Two axles of one bogie                                                       |
+| Second pair                                | 18 m later, 35 % as strong                          | The far bogie                                                                |
+| Answer to a knock                          | `e^(-t/0.055) · sin(2π·9·t)`, 1.6 mm                | Secondary springs, about 9 Hz                                                |
+| Shutter                                    | `v / 110` m, 23 cm at cruise                        | Posts become trapezoids, snow becomes lines                                  |
+| Curve limit                                | `√(1.1 · r)`, at most 17 m/s                        | 1.1 m/s² sideways is what a sleeper tolerates                                |
+| Wheel                                      | angle = distance / 0.46 m                           | Rolling without slipping                                                     |
+| Lamps beside the line                      | 34 m apart                                          | A light crosses the ceiling every 1.36 s                                     |
+| Wire                                       | 3 m of sag over 50 m, parabola                      | Old telegraph spans                                                          |
+
+The land does not sway. The carriage does, so the outside camera is the inside camera with the body motion taken out. That is why the horizon tilts in the frame.
+
+## Scroll
+
+Whole numbers are stops. The way between two stops takes one screen of scroll, the rest of a section is a pause. The picture follows the scroll with a time constant of 0.16 s, in both directions.
+
+| Between       | How                                                                  | Why                                        |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------ |
+| 21:04 → 22:30 | A train on the next track covers the glass                           | You are on the line now, others are too    |
+| 22:30 → 00:15 | No cut: we brake into a station                                      | 1.2 m/s² is the most a sleeper forgives    |
+| 00:15 → 03:00 | The twin leaves, then the tunnel mouth crosses the picture           | Two different darks, the second one longer |
+| 03:00 → 05:50 | The camera goes into the mouth after the last carriage               |                                            |
+| 05:50 → 07:12 | Black for a third of a screen, sound falls away, 0.4 s of white, sea | The one loud moment                        |
+
+## Things
+
+- **Papers** stand on the ledge and slide down behind it. No fades.
+- **Lamp**: filament, time constant 0.09 s. The eye adapts, so the land darkens as the room lights up.
+- **Twin's lamps**: 0.12 s.
+- **Ticket**: rises 14 px out of its steel lip, the punch goes through on press.
+- **Door** between pages: 0.4 s, a heavy leaf with a soft end.
+- **Timetable**: five leaves on four creases, each 0.09 s after the one before.
+- **Drops** gather, stick for up to 1.4 s, then run at no more than 150 px/s. Every knock shortens the wait.
+
+## Reduced motion
+
+The train stands still, the knocks and the sway are off, stops change without a journey, papers appear without sliding. The order and the meaning stay.
