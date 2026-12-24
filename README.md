@@ -21,7 +21,7 @@ Node 22 or newer. The Blender sources need Git LFS.
 
 - At 22:30 wipe the steamed glass, with a mouse or with a thumb sideways. Water runs from the streak and the mist closes over it. The key is W.
 - Press L, or the switch on the ledge: the lamp comes on and the glass shows your own compartment.
-- At 00:15 choose another compartment.
+- At 00:15 choose another compartment, on its card or on its window.
 - Pull the timetable out at the top right.
 - Turn the sound on: the knocks are the rail joints that shake the picture.
 
@@ -64,7 +64,7 @@ Script: 14 KB gzipped to start, 197 KB more for the scene once the page is reada
 
 The phone column has a phone's screen, network and processor speed, but a computer's graphics chip. The site has not been run on a real phone yet, so its frame rate there is unknown.
 
-`npm run check` runs 69 tests in Chromium, WebKit and a phone-sized WebKit, accessibility rules included. Four are skipped where a browser cannot do what they test.
+`npm run check` runs 120 tests in Chromium, WebKit and a phone-sized WebKit, accessibility rules included. Those that need a graphics card or a wheel are skipped where there is none.
 
 ## Licences
 

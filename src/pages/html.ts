@@ -37,9 +37,12 @@ ${KINDS.map(
 const ticket = (c: Ctx): string => `<a class="ticket" href="${link(c, 'booking')}" data-ticket>
 <span class="ticket-paper"><b data-live data-ticket-name>${c.t.ticket.cta}</b><span class="ticket-row"><span data-live data-ticket-kind>${c.t.kinds.four.name}</span><span data-live data-ticket-price>${c.t.kinds.four.from}</span></span><i class="ticket-hole" aria-hidden="true"></i></span><i class="ticket-clip" aria-hidden="true"></i></a>`;
 
+/** What a hand can do in the compartment, on a plate like those screwed under a carriage window. */
+const ADVICE = `<button type="button" class="advice" data-advice><svg viewBox="0 0 34 24" aria-hidden="true"><path class="advice-way" d="M9 5L2 12L9 19M2 12H32M25 5L32 12L25 19"/><g class="advice-lamp"><circle cx="17" cy="12" r="10.5"/><path d="M17 6V18"/></g></svg><span data-live data-advice-text></span><kbd data-live data-advice-key></kbd></button>`;
+
 const header = (
   c: Ctx,
-): string => `<header class="top"><a class="skip" href="${link(c, 'booking')}">${c.t.skip}</a><a class="brand" href="${link(c, 'home')}" aria-label="${c.t.brandLabel}">Couchette</a>
+): string => `<header class="top"><a class="skip" href="${link(c, 'booking')}">${c.t.skip}</a><a class="brand" href="${link(c, 'home')}" aria-label="${c.t.brandLabel}">Couchette</a>${c.page === 'home' ? ADVICE : ''}
 <div class="tabs"><button type="button" class="tab" data-sound data-live aria-pressed="false" data-on="${c.t.sound.on}" data-off="${c.t.sound.off}">${c.t.sound.off}</button>
 <a class="tab" data-lang="${c.lang === 'en' ? 'ru' : 'en'}" hreflang="${c.lang === 'en' ? 'ru' : 'en'}" lang="${c.lang === 'en' ? 'ru' : 'en'}" aria-label="${c.t.langSwitch.short}, ${c.t.langSwitch.label}" href="${c.lang === 'en' ? c.root + 'ru/' + (c.page === 'missing' ? '' : PATHS[c.page]) : c.root + (c.page === 'missing' ? '' : PATHS[c.page])}">${c.t.langSwitch.short}</a>
 <a class="tab tab-paper" data-menu aria-haspopup="dialog" href="#timetable">${c.t.menu.open}</a></div></header>`;
@@ -63,23 +66,42 @@ const menu = (
   )
   .join('')}</nav><i class="fold-train" aria-hidden="true" hidden></i></div></dialog>`;
 
+// at home the page goes on for a while after the footer is up: the day goes by behind it
 const footer = (c: Ctx): string =>
-  `<footer class="foot"><p class="foot-line">${c.t.foot.line}</p><table><caption>${c.t.foot.week}</caption><tbody>${c.t.foot.rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><p class="foot-demo"><a href="mailto:${c.t.foot.mail}">${c.t.foot.mail}</a><br>${c.t.foot.demo}</p></footer>`;
+  `<div class="${c.page === 'home' ? 'tail' : ''}"><footer class="foot"><p class="foot-line">${c.t.foot.line}</p><table><caption>${c.t.foot.week}</caption><tbody>${c.t.foot.rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><p class="foot-demo"><a href="mailto:${c.t.foot.mail}">${c.t.foot.mail}</a><br>${c.t.foot.demo}</p></footer></div>`;
+
+/** Snow in front of the first picture. It falls from the first paint on, whatever the page is still busy with. */
+const FLURRY = `<div class="flurry">${[...Array(26).keys()]
+  .map((i) => {
+    const r = (n: number): number => {
+      const x = Math.sin((i + 1) * n) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    // near flakes are large, soft and fast; most are far away
+    const near = r(12.9898) ** 3;
+    const [size, time] = [2.4 + near * 8, 8.4 - near * 5.4];
+    return `<i style="--x:${(r(78.233) * 122).toFixed(1)}%;--s:${size.toFixed(1)}px;--d:${time.toFixed(1)}s;--r:-${(r(37.719) * time).toFixed(1)}s;--o:${(0.85 - near * 0.4).toFixed(2)}"></i>`;
+  })
+  .join('')}</div>`;
+
+/** The station clock. Its last figure is still the old one while the train waits for the signal. */
+const clock = (t: string): string =>
+  `${t.slice(0, 2)}<span class="colon">:</span>${t.slice(3, -1)}<span class="tick" data-was="${Number(t.slice(-1)) - 1}">${t.slice(-1)}</span>`;
 
 const home = (c: Ctx): string => {
   const { t } = c;
   const stop = (i: number, body: string): string =>
     `<section class="stop stop-${i}" id="stop-${i}" data-stop="${i}">${body}</section>`;
-  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" loading="lazy"></picture><picture class="still still-first"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/first-tall.webp"><img vite-ignore src="${c.root}stills/first.webp" alt="" loading="lazy"></picture><canvas data-stage></canvas></div>
+  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" loading="lazy"></picture><picture class="still still-first"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/first-tall.webp"><img vite-ignore src="${c.root}stills/first.webp" alt="" loading="lazy"></picture><canvas data-stage></canvas>${FLURRY}</div>
 <main id="main" class="night">
-${stop(0, `<div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1><span class="vh">${t.hero.vh} </span><span class="run"><span>${t.hero.a}</span> <time>${t.hero.at.slice(0, -1)}<span class="tick" data-was="${Number(t.hero.at.slice(-1)) - 1}">${t.hero.at.slice(-1)}</span></time></span> <span class="run"><span>${t.hero.b}</span> <time>${t.hero.bt}</time></span></h1><p>${t.hero.line}</p></div>`)}
+${stop(0, `<div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1><span class="vh">${t.hero.vh} </span><span class="run"><span>${t.hero.a}</span> <time>${clock(t.hero.at)}</time></span> <span class="run"><span>${t.hero.b}</span> <time>${t.hero.bt}</time></span></h1><p>${t.hero.line}</p><p class="berth" data-live data-berth hidden><b></b><span></span></p></div>`)}
 ${stop(1, `<div class="slip card away"><h2>${t.dinner.title}</h2><p><span class="roomy">${t.dinner.dishes} </span>${t.dinner.body}</p><p><a class="line-link" href="${link(c, 'dining')}">${t.dinner.link}</a></p></div>`)}
 ${stop(2, `<div class="slip strip away"><div class="strip-text"><h2>${t.pick.title}</h2><p>${t.pick.body}</p></div>${kinds(c, 'pick')}<p class="strip-more"><span data-live data-kind-line>${t.kinds.four.line}</span></p><p class="vh" role="status" data-live data-kind-status></p></div>`)}
 ${stop(3, `<div class="slip sheet away"><h2>${t.pass.title}</h2><table class="nights"><caption>${t.pass.caption}</caption><thead><tr><th scope="col">${t.pass.night}</th>${KINDS.map((k) => `<th scope="col"><span class="long">${t.kinds[k].name}</span><span class="short">${t.kinds[k].short ?? t.kinds[k].name}</span></th>`).join('')}</tr></thead><tbody data-live data-nights><tr><td colspan="4">${KINDS.map((k) => `${t.kinds[k].name} ${t.kinds[k].from}`).join(', ')}</td></tr></tbody></table><p class="small">${t.pass.note}</p></div>`)}
 ${stop(4, `<div class="slip sign away"><h2>${t.light.title}</h2><p>${t.light.body}</p></div>`)}
-${stop(5, `<div class="slip arrive away"><h2>${t.sea.title}</h2><form class="arrive-form" action="${link(c, 'booking')}" method="get"><label for="who">${t.sea.label}</label><input id="who" name="name" autocomplete="name" maxlength="28"><button class="punch" type="submit"><span>${t.sea.go}</span></button></form></div>`)}
+${stop(5, `<div class="slip arrive away"><h2>${t.sea.title}</h2><p class="own" data-live data-own hidden></p><form class="arrive-form" action="${link(c, 'booking')}" method="get"><label for="who">${t.sea.label}</label><input id="who" name="name" autocomplete="name" maxlength="28"><button class="punch" type="submit" data-book><span>${t.sea.go}</span></button></form></div>`)}
 </main>${footer(c)}
-<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp"><button type="button" class="lamp" data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-live data-clock>21:04</time><span data-live data-lamp-text>${t.lamp.off}</span></p></div>
+<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp"><button type="button" class="lamp" data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-live data-clock>${clock('21:04')}</time><span data-live data-lamp-text>${t.lamp.off}</span></p></div>
 <nav class="line" aria-label="${t.night}"><ol>${t.stops.map(([time, name], i) => `<li><a href="#stop-${i}" data-goto="${i}"${i === 0 ? ' aria-current="step"' : ''}><time>${time}</time><span>${name}</span></a></li>`).join('')}</ol><i class="line-way" aria-hidden="true"><i class="line-train"></i></i></nav>
 ${ticket(c)}</section>`;
 };
@@ -92,7 +114,7 @@ const compartments = (
 ): string => `<main id="main" class="page"><div class="page-head"><h1>${c.t.compartments.title}</h1><p>${c.t.compartments.lead}</p></div>
 ${KINDS.map((k) => {
   const v = c.t.kinds[k];
-  return `<article class="room room-${k}"><img vite-ignore src="${c.root}textures/room-${k}.webp" width="1440" height="1080" alt="${esc(v.alt)}"${k === 'seat' ? '' : ' loading="lazy"'}><div class="room-text"><h2>${v.name}</h2><p class="room-price">${v.from}</p><p>${v.line}</p><table><tbody>${v.facts.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><a class="punch" href="${link(c, 'booking')}?kind=${k}"><span>${c.t.compartments.choose}</span></a></div></article>`;
+  return `<article class="room room-${k}"><img vite-ignore src="${c.root}textures/room-${k}.webp" width="1440" height="1080" alt="${esc(v.alt)}"${k === 'seat' ? '' : ' loading="lazy"'}><div class="room-text"><h2>${v.name}</h2><p class="room-price">${v.from}</p><p>${v.line}</p><table><tbody>${v.facts.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><a class="punch" data-book="${k}" href="${link(c, 'booking')}?kind=${k}"><span>${c.t.compartments.choose}</span></a></div></article>`;
 }).join('')}</main>${footer(c)}${bar(c)}`;
 
 /** The profile is drawn from real numbers: x is the time of night, y the height above the sea. */
@@ -129,7 +151,7 @@ const booking = (c: Ctx): string => {
 <dl class="sum" data-live data-sum></dl><p class="error error-pay" role="alert" tabindex="-1" data-live data-pay-error></p><button class="punch punch-big" type="submit" data-pay><span data-live data-pay-text>${b.pay}</span></button><p class="small">${b.demo}</p>
 <details><summary>${b.controls}</summary><label class="check"><input type="checkbox" data-decline> ${b.decline}</label></details></form>
 <div class="view" aria-hidden="true">${KINDS.map((k) => `<img vite-ignore data-view="${k}" class="${k === 'four' ? 'on' : ''}" src="${c.root}textures/room-${k}.webp" width="1440" height="1080" alt="" loading="lazy">`).join('')}</div></div>
-<div class="done" data-done hidden tabindex="-1"><h2>${b.done.title}</h2><div class="printed" data-live data-printed></div><p>${b.done.note}</p><p class="done-acts"><button type="button" class="line-link" data-change>${b.done.change}</button> <button type="button" class="line-link" data-again>${b.done.again}</button></p></div></main>${footer(c)}${bar(c)}`;
+<div class="done" data-done hidden tabindex="-1"><h2>${b.done.title}</h2><div class="printed" data-live data-printed></div><p>${b.done.note}</p><p class="done-acts"><a class="line-link" href="${link(c, 'home')}">${b.done.home}</a> <button type="button" class="line-link" data-change>${b.done.change}</button> <button type="button" class="line-link" data-again>${b.done.again}</button></p></div></main>${footer(c)}${bar(c)}`;
 };
 
 const missing = (c: Ctx): string =>
@@ -144,11 +166,17 @@ const BODY: Record<PageId, (c: Ctx) => string> = {
   missing,
 };
 
+// Back leads to the place that was left, before the page is seen.
+const BACK = `(function(s,t,y){try{t=performance.getEntriesByType('navigation')[0].type;
+y=sessionStorage.getItem('couchette:y:'+(s&&s.id||/back|reload/.test(t)&&location.pathname))}catch(e){}
+y=+(y||s&&s.y||0);if(y)scrollTo(0,y)})(history.state)`;
+
 // Runs before anything is painted: language of a first visit, the closed door, and what the browser can do.
 const boot = (
   page: PageId,
   lang: Lang,
 ): string => `(function(d,w){var h=d.documentElement;h.classList.add('js');
+try{w.history.scrollRestoration='manual'}catch(e){}
 try{var s=w.localStorage.getItem('couchette:lang');}catch(e){s=null}
 ${
   lang === 'en' && page !== 'missing'
@@ -160,7 +188,7 @@ try{if(w.sessionStorage.getItem('couchette:door')==='1')h.classList.add('door-sh
 ${
   page === 'home'
     ? `var been=0;try{been=w.sessionStorage.getItem('couchette:intro')}catch(e){}
-var fresh=!been&&!w.location.hash&&!w.matchMedia('(prefers-reduced-motion: reduce)').matches&&!!w.WebGL2RenderingContext;
+var fresh=!been&&!w.location.hash&&!(w.history.state&&w.history.state.id)&&!w.matchMedia('(prefers-reduced-motion: reduce)').matches&&!!w.WebGL2RenderingContext;
 if(fresh)h.classList.add('arriving');
 var l=d.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=h.dataset.root+'stills/'+(fresh?'first':'valley')+(w.innerWidth/w.innerHeight<=.8?'-tall':'')+'.webp';d.head.appendChild(l);`
     : ''
@@ -182,6 +210,7 @@ document.write('<base href="'+r+'${lang === 'ru' ? 'ru/' : ''}">');${lang === 'e
 <html lang="${t.htmlLang}" data-root="${root}" data-page="${page}">
 <head>
 <meta charset="utf-8">
+<style>html{background:#071a1a}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${base}<title>${t.titles[page]}</title>
 <meta name="description" content="${esc(t.description)}">
@@ -200,6 +229,7 @@ ${page === 'missing' ? '<meta name="robots" content="noindex">' : `<link vite-ig
 ${header(c)}
 ${BODY[page](c)}
 ${menu(c)}
+<script>${BACK}</script>
 <p class="vh" role="status" data-live data-spoken></p>
 <div class="door" aria-hidden="true"><b>7</b><i></i></div>
 </body>

@@ -30,9 +30,21 @@ export interface Copy {
   sound: { on: string; off: string };
   lamp: { label: string; on: string; off: string };
   wipe: string;
+  /** what the small enamel plate says to a mouse, to a finger, and about the lamp */
+  advice: { hand: string; thumb: string; lamp: string };
   night: string;
   stops: [string, string][];
   ticket: { cta: string; from: string };
+  /** what the site says once the ticket is bought; {name} and {day} are filled in */
+  mine: {
+    cta: string;
+    show: string;
+    yours: string;
+    night: string;
+    window: string;
+    lamp: string;
+    morning: string;
+  };
   hero: { a: string; at: string; b: string; bt: string; line: string; vh: string };
   dinner: { title: string; dishes: string; body: string; link: string };
   pick: { title: string; body: string; legend: string; go: string; lit: Record<Kind, string> };
@@ -83,6 +95,7 @@ export interface Copy {
       valid: string;
       change: string;
       again: string;
+      home: string;
       wagon: string;
     };
     nojs: string;

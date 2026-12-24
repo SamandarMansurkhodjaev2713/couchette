@@ -1,9 +1,12 @@
 import { rails } from '../audio/rails';
 import { choice, fromAddress, watch, type Choice } from '../state/choice';
 import { euro, brief, price } from '../state/nights';
+import { load, save } from '../state/store';
+import { onTicket, ticket, type Ticket } from '../state/ticket';
 import { $, $$, calm, copy, lang, onSpeak } from './dom';
 import { languages } from './lang';
 import { menu } from './menu';
+import { places } from './place';
 
 const DOOR = 420;
 
@@ -39,15 +42,25 @@ function door(): void {
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target)
       return;
     const to = new URL(a.href, location.href);
-    if (
-      to.origin !== location.origin ||
-      (to.pathname === location.pathname && (to.hash || to.search === location.search))
-    )
+    if (to.origin !== location.origin) return;
+    if (to.pathname === location.pathname && (to.hash || to.search === location.search)) {
+      if (to.hash) return;
+      // the page somebody is on already: no journey through the door, only back to its beginning
+      e.preventDefault();
+      a.animate([{ translate: '0' }, { translate: '0 6px' }, { translate: '0' }], 240);
+      dispatchEvent(new Event('start'));
+      if (h.dataset.page !== 'home')
+        scrollTo({
+          top: 0,
+          behavior: calm.matches || scrollY > innerHeight * 2 ? 'instant' : 'smooth',
+        });
       return;
+    }
     if (calm.matches) return;
     e.preventDefault();
     mark(true);
     h.classList.add('door-closing');
+    rails.door();
     setTimeout(() => location.assign(to), DOOR);
   });
 }
@@ -55,27 +68,46 @@ function door(): void {
 /** The switch hangs in the header; on a phone it lives in the timetable, so there are two of them. */
 function sound(): void {
   const all = $$('[data-sound]');
-  let on = false;
+  let on = load('sound') === '1';
   const write = (): void =>
     all.forEach((x) => {
       x.setAttribute('aria-pressed', String(on));
       x.textContent = (on ? x.dataset.on : x.dataset.off) ?? '';
     });
   onSpeak(write);
+  if (on) {
+    // asked for last time; a browser lets it begin only with the first touch of this visit
+    write();
+    const wake = (e: Event): void => {
+      removeEventListener('pointerup', wake);
+      removeEventListener('keydown', wake);
+      if (on && !(e.target as Element).closest?.('[data-sound]')) void rails.start();
+    };
+    addEventListener('pointerup', wake);
+    addEventListener('keydown', wake);
+  }
   all.forEach((b) =>
     b.addEventListener('click', () => {
       on = !on;
+      save('sound', on ? '1' : '0');
       write();
-      if (on) void rails.start();
+      if (on) void rails.start().then(() => rails.click());
       else rails.stop();
     }),
   );
 }
 
-function ticket(): void {
+function sill(): void {
   const t = document.querySelector<HTMLElement>('[data-ticket]');
   if (!t) return;
   const write = (c: Readonly<Choice>): void => {
+    const m = ticket();
+    if (m) {
+      $('[data-ticket-name]', t).textContent = copy.mine.cta;
+      $('[data-ticket-kind]', t).textContent = place(m);
+      $('[data-ticket-price]', t).textContent = brief(m.day, lang, false);
+      return;
+    }
     $('[data-ticket-name]', t).textContent = c.name.trim() || copy.ticket.cta;
     $('[data-ticket-kind]', t).textContent = copy.kinds[c.kind].name;
     $('[data-ticket-price]', t).textContent =
@@ -83,6 +115,53 @@ function ticket(): void {
   };
   watch(write);
   onSpeak(() => write(choice()));
+  onTicket(() => write(choice()));
+}
+
+/** Everything that used to sell the ticket now shows it: the board, the timetable, every punch. */
+function owned(): void {
+  const write = (): void => {
+    const m = ticket();
+    document.documentElement.classList.toggle('booked', !!m);
+    const card = document.querySelector<HTMLElement>('[data-berth]');
+    if (card) card.hidden = !m;
+    $('.leaf-booking b').textContent = m ? copy.mine.cta : (copy.menu.items[4]?.[1] ?? '');
+    $('.leaf-booking .leaf-front > span').textContent = m
+      ? `${brief(m.day, lang, false)}, ${place(m)}`
+      : (copy.menu.items[4]?.[2] ?? '');
+    $$('[data-book]').forEach((b) => {
+      const same = m && (!b.dataset.book || b.dataset.book === m.kind);
+      $('span', b).textContent = same
+        ? copy.mine.show
+        : b.dataset.book
+          ? copy.compartments.choose
+          : copy.sea.go;
+    });
+    const line = document.querySelector<HTMLElement>('[data-own]');
+    if (line) line.hidden = !m;
+    if (!m || !card || !line) return;
+    $('b', card).textContent = m.name;
+    const berths = copy.kinds[m.kind].berths;
+    $('span', card).textContent = line.textContent = [
+      copy.booking.done.wagon,
+      m.kind === 'two'
+        ? (copy.kinds.two.short ?? '')
+        : m.berths.map((i) => (berths[i] ?? '').toLowerCase()).join(', '),
+      brief(m.day, lang, false),
+    ].join(', ');
+  };
+  write();
+  onSpeak(write);
+  onTicket(write);
+}
+/** One berth by its own name, a party by the kind of place. */
+function place(m: Readonly<Ticket>): string {
+  const k = copy.kinds[m.kind];
+  if (m.kind === 'two') return k.short ?? k.name;
+  if (m.berths.length > 1) return `${k.name} × ${m.berths.length}`;
+  return m.kind === 'seat'
+    ? `${k.name} ${(m.berths[0] ?? 0) + 1}`
+    : (k.berths[m.berths[0] ?? 0] ?? '');
 }
 
 /** The pliers close: the hole stays open long enough to be seen, and the disc falls out of the paper. */
@@ -90,7 +169,8 @@ function strike(e: HTMLElement): void {
   const paper = e.querySelector<HTMLElement>('.ticket-paper') ?? e;
   const b = paper.getBoundingClientRect();
   const x = b.right - (paper === e ? 28 : 26);
-  const y = paper === e ? b.top + b.height / 2 : b.top + 26;
+  const high = getComputedStyle(e).getPropertyValue('--hole-y');
+  const y = b.top + (paper === e || high.includes('%') ? b.height / 2 : parseFloat(high));
   e.classList.add('struck');
   setTimeout(() => e.classList.remove('struck'), 220);
   rails.punch();
@@ -118,10 +198,12 @@ function strike(e: HTMLElement): void {
 
 export function common(): void {
   fromAddress();
+  places();
   door();
   menu();
   sound();
-  ticket();
+  sill();
+  owned();
   languages();
   const paper = (e: Event): HTMLElement | null =>
     (e.target as Element).closest<HTMLElement>('.punch:not(:disabled), .ticket');

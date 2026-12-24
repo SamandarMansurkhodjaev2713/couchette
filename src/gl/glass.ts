@@ -52,6 +52,11 @@ void main(){
  // drops that ran from under a hand: a hanging head, longer the faster it goes
  for(int i=0;i<DROPS;i++){vec4 D=uDrop[i];if(D.z<=0.)continue;vec2 d=(vU-D.xy)*uSize/D.z;d.y*=d.y>0.?mix(.72,.42,D.w):1.;float l=length(d);if(l<1.)b=vec4(-d*(1.15-sqrt(1.-l*l)*.55),smoothstep(1.,.8,l),smoothstep(.6,1.,l)*step(0.,d.y))*wet;}
  if(b.z<=0.)b=beads(vP.xy,.0125,(.07*wet+.10*cold)*(1.-path)*(1.-w*.9)+.4*rim,1.);if(b.z<=0.)b=beads(vP.xy,.0062,(.10*wet+.16*cold)*(1.-w*.94)+.45*rim,7.);if(b.z<=0.){b=beads(vP.xy,.0031,(.10*wet+.42*cold)*(1.-w)+.4*rim,17.);b.z*=.45;}
+ // somebody leaned on the pane: five finger ends. Skin leaves a film the mist does not like to settle on
+ float mark=0.,ridge=0.;{vec2 c=vP.xy-vec2(uSize.x*.5-.19,uTop-.255);c=mat2(.94,.34,-.34,.94)*c;if(abs(c.x)<.08&&abs(c.y)<.08)for(int i=0;i<5;i++){float k=float(i);
+  vec2 d=c-(i<4?vec2(-.030+k*.0215,.030-.0075*(k-1.2)*(k-1.2)):vec2(-.058,-.030)),z=d/vec2(.0072+.0008*h11(k),.0100);float l=length(z);if(l>1.3)continue;
+  float t=length((d-vec2(.001,-.0035))*vec2(1.,.72))/.00095+n2(d*420.)*1.3,in_=smoothstep(1.05,.75,l+.35*(n2(d*300.+k)-.5));mark+=in_;ridge+=in_*(.5+.5*sin(6.2832*t))*(1.-smoothstep(.35,.9,fwidth(t)));}}
+ mark*=(1.-gone)*wet;film*=1.-mark*(.34+.30*ridge);
  vec2 off=b.xy*b.z*.085+vec2(wx,wy)*.005;
  vec3 clear=textureLod(uOut,s+off*vec2(1.,uRes.x/uRes.y),b.z*1.2).rgb;
  // without the milk a night has its full range again: the dark is dark, a lamp is a lamp
@@ -62,16 +67,16 @@ void main(){
  // the warm air it came from: a night light somewhere behind the pillow
  milk+=vec3(.034,.021,.012)*(1.-uDay)*smoothstep(.95,.0,length((vU-vec2(.5,.36))*vec2(.85,1.)));
  for(int i=0;i<4;i++){vec2 q=vP.xy-mix(uEyeIn.xy,uLampP[i].xy,uEyeIn.z/(uEyeIn.z-uLampP[i].z));milk+=uLampC[i]*.19*exp(-dot(q,q)*5.);}
- vec3 c=mix(clear,soft*.84+milk,film*(1.-b.z*.92));
+ vec3 c=mix(clear,soft*.84+milk,film*(1.-b.z*.92));c+=milk*mark*(1.-film)*(.10+.22*ridge);
  // each drop is a lens: a dark rim above, a gathered glint of the lamps below
  vec3 lens=uSky*.35+uLampTint*uLamp*.16+uTwin*.25+vec3(.006,.010,.010);for(int i=0;i<4;i++)lens+=uLampC[i]*.10*exp(-abs(uLampP[i].x-vP.x)*.5);
  c*=1.-.46*b.w*b.z*(1.-.6*uLamp);c+=b.z*(pow(max(b.y,0.),3.)*.9+.05)*lens;
  {vec2 q=b.xy-vec2(.42,-.46);c+=b.z*uLampTint*uLamp*(.20*exp(-dot(q,q)*26.)+.018*(1.-b.w));}
- vec3 V=normalize(uEyeIn-vP);float F=(.16+.80*pow(1.-abs(V.z),5.))*(1.-uDry); // two panes, four surfaces
+ vec3 V=normalize(uEyeIn-vP);float F=(.16+.80*pow(max(1.-abs(V.z),0.),5.))*(1.-uDry); // two panes, four surfaces
  vec3 r=texture(uRef,s+off*.4).rgb;
  c=c*(1.-F)+r*F*uRefl*(1.-film*.75);
  c*=1.-.55*smoothstep(.030,.0,edge)*(1.-uDry);
- o=vec4(c,1.);}
+ o=vec4(ok(c),1.);}
 `;
 
 /** One pane: outside picture, breath, water and the reflection of the room, joined in one place. */

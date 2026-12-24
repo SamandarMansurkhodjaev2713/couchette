@@ -1,9 +1,7 @@
 import {
-  AdditiveBlending,
   BufferAttribute,
   BoxGeometry,
   BufferGeometry,
-  Color,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -12,13 +10,11 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
+  Points,
   Quaternion,
   Scene,
-  ShaderMaterial,
   Vector2,
   Vector3,
   type IUniform,
@@ -34,6 +30,7 @@ import type { Job } from './slices';
 import { spruce } from './spruce';
 import { Consist, POOL_HEAD, sheen, type TrainParts } from './train';
 import { slimShadow } from './shade';
+import { ROAD_COLOR, ROAD_NORMAL, TOWN, Village } from './village';
 
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
@@ -120,11 +117,13 @@ vec3 mist(vec3 c,vec3 p,float far){float low=exp(-max(0.,p.y+64.)*.062);float cu
 export function snowMaterial(
   shared: Record<string, IUniform>,
   grain?: Texture,
+  town?: Record<string, IUniform>,
 ): MeshLambertMaterial {
   const rocky = grain !== undefined;
   const m = new MeshLambertMaterial({ color: '#ccdcdc' });
+  m.customProgramCacheKey = () => `snow-${rocky ? 'rock' : town ? 'town' : 'field'}`;
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
-    Object.assign(s.uniforms, shared, rocky ? { uGrain: { value: grain } } : {});
+    Object.assign(s.uniforms, shared, town, rocky ? { uGrain: { value: grain } } : {});
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -137,7 +136,7 @@ export function snowMaterial(
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}${
+        `#include <common>\nvarying vec3 vNw;${NOISE}${POOL_HEAD}${town ? TOWN : ''}${
           rocky
             ? `${MIST}varying vec2 vBed;uniform sampler2D uGrain;
 #define F(p) texture2D(uGrain,(p)*.0625).r
@@ -149,13 +148,13 @@ export function snowMaterial(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         float gr=n2(vPool.xz*.9)*.5+n2(vPool.xz*.17)*.5;diffuseColor.rgb*=.84+.28*gr;
+         float gr=n2(vPool.xz*.9)*.5+n2(vPool.xz*.17)*.5;diffuseColor.rgb*=.84+.28*gr;${town ? ROAD_COLOR : ''}
          ${
            rocky
-             ? `float st=1.-normalize(vNw).y;float rn=F(vPool.xy*.055+vPool.z*.04)+.5*F(vPool.zy*.21)-.25;
+             ? `float st=1.-unit(vNw).y;float rn=F(vPool.xy*.055+vPool.z*.04)+.5*F(vPool.zy*.21)-.25;
          float fw=length(fwidth(vPool));
          // one noise seen from three sides and blended by where the rock looks: nothing is smeared down the slope
-         vec3 aw=pow(abs(normalize(vNw)),vec3(3.));aw/=aw.x+aw.y+aw.z;
+         vec3 aw=pow(abs(unit(vNw)),vec3(3.));aw/=max(aw.x+aw.y+aw.z,1e-4);
          float cr=F(vPool.zy*.17)*aw.x+F(vPool.xz*.17+.31)*aw.y+F(vPool.xy*.17+.57)*aw.z;
          float cf=mix(V(vPool.zy*1.1)*aw.x+V(vPool.xz*1.1+.31)*aw.y+V(vPool.xy*1.1+.57)*aw.z,.5,smoothstep(.12,.4,fw));
          float rk=smoothstep(.20-fw*.03,.44+fw*.05,st+(rn-.5)*.62+(cr-.5)*.20);rn*=.35+1.1*cr*cr+.35*cf;
@@ -181,18 +180,18 @@ export function snowMaterial(
            rocky
              ? `// the rock has a body: beds and cracks catch the moon on one side and hold the dark on the other
          {float h=(cr*3.0+cf*.10+beds*1.5)*rk+(1.5*smoothstep(.0,.9,deep)+1.6*pack)*deep*smoothstep(.10,.40,st+vBed.y);vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
-          vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gg=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(det)*normal-gg*.6);}`
+          vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gg=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(max(abs(det),1e-9)*normal-gg*.6);}`
              : ''
          }
-         {vec2 q=vPool.xz*mat2(.86,.5,-.5,.86);float fw=fwidth(q.x)+fwidth(q.y);float k=(1.-smoothstep(.10,.55,fw))*smoothstep(.55,.85,normalize(vNw).y); // grain lies on snow that lies
+         {vec2 q=vPool.xz*mat2(.86,.5,-.5,.86);float fw=fwidth(q.x)+fwidth(q.y);float k=(1.-smoothstep(.10,.55,fw))*smoothstep(.55,.85,unit(vNw).y); // grain lies on snow that lies
          if(k>0.){vec2 a=q*vec2(1.1,3.4),b=q*vec2(6.,11.);float e=.06;
           vec2 g=vec2(n2(a+vec2(e*1.1,0.))-n2(a),n2(a+vec2(0.,e*3.4))-n2(a))*1.5+vec2(n2(b+vec2(e,0.))-n2(b),n2(b+vec2(0.,e))-n2(b))*.8;
           normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*k*1.6);
-          float gl=h21(floor(q*90.));diffuseColor.rgb*=1.+k*.9*step(.9965,gl)*(1.-smoothstep(.006,.02,fw));}}`,
+          float gl=h21(floor(q*90.));diffuseColor.rgb*=1.+k*.9*step(.9965,gl)*(1.-smoothstep(.006,.02,fw));}}${town ? ROAD_NORMAL : ''}`,
       )
       .replace(
         '#include <opaque_fragment>',
-        `outgoingLight+=diffuseColor.rgb*pools(vPool);${rocky ? 'outgoingLight=mist(outgoingLight,vPool,length(vViewPosition));' : ''}\n#include <opaque_fragment>`,
+        `outgoingLight+=diffuseColor.rgb*pools(vPool);${town ? 'outgoingLight+=diffuseColor.rgb*SODIUM*tw.y;' : ''}${rocky ? 'outgoingLight=mist(outgoingLight,vPool,length(vViewPosition));' : ''}\n#include <opaque_fragment>`,
       );
   };
   return m;
@@ -334,96 +333,6 @@ export function* track(
   return g;
 }
 
-/** Snow village houses: walls, a thick white roof, windows that are lit. */
-function hut(windows: boolean): BufferGeometry {
-  const v: number[] = [];
-  const c: number[] = [];
-  const tri = (p: number[][], col: Color): void => {
-    if (windows === (col === lit)) p.forEach((q) => (v.push(...q), c.push(col.r, col.g, col.b)));
-  };
-  const quad = (a: number[], b: number[], d: number[], e: number[], col: Color): void =>
-    tri([a, b, d, a, d, e], col);
-  const wall = new Color('#4a3529');
-  const snow = new Color('#d3dfdf');
-  const lit = new Color(5, 2.9, 1.45);
-  const [w, d, h, r] = [5, 6.5, 5.2, 3];
-  quad([-w, 0, d], [w, 0, d], [w, h, d], [-w, h, d], wall);
-  quad([w, 0, -d], [-w, 0, -d], [-w, h, -d], [w, h, -d], wall);
-  quad([w, 0, d], [w, 0, -d], [w, h, -d], [w, h, d], wall);
-  quad([-w, 0, -d], [-w, 0, d], [-w, h, d], [-w, h, -d], wall);
-  tri(
-    [
-      [-w, h, d],
-      [w, h, d],
-      [0, h + r, d],
-    ],
-    wall,
-  );
-  tri(
-    [
-      [w, h, -d],
-      [-w, h, -d],
-      [0, h + r, -d],
-    ],
-    wall,
-  );
-  const [ow, od, t] = [w + 1.2, d + 1.2, 0.7];
-  quad([-ow, h - 0.7, od], [0, h + r, od], [0, h + r, -od], [-ow, h - 0.7, -od], snow);
-  quad([0, h + r, od], [ow, h - 0.7, od], [ow, h - 0.7, -od], [0, h + r, -od], snow);
-  quad(
-    [-ow, h - 0.7 + t, od],
-    [0, h + r + t, od],
-    [0, h + r + t, -od],
-    [-ow, h - 0.7 + t, -od],
-    snow,
-  );
-  quad(
-    [0, h + r + t, od],
-    [ow, h - 0.7 + t, od],
-    [ow, h - 0.7 + t, -od],
-    [0, h + r + t, -od],
-    snow,
-  );
-  for (const s of [-1, 1])
-    for (const y of [1.2, 3.6])
-      for (const x of [-3, 0, 3]) {
-        if ((x + y * 5 + s) % 4 > 2.4) continue;
-        const z = s * (d + 0.06);
-        quad(
-          [x - 0.65 * s, y, z],
-          [x + 0.65 * s, y, z],
-          [x + 0.65 * s, y + 1.4, z],
-          [x - 0.65 * s, y + 1.4, z],
-          lit,
-        );
-        quad(
-          [s * (w + 0.06), y, -x * s * 1.4 + 0.65 * s],
-          [s * (w + 0.06), y, -x * s * 1.4 - 0.65 * s],
-          [s * (w + 0.06), y + 1.4, -x * s * 1.4 - 0.65 * s],
-          [s * (w + 0.06), y + 1.4, -x * s * 1.4 + 0.65 * s],
-          lit,
-        );
-      }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3));
-  g.setAttribute('color', new BufferAttribute(new Float32Array(c), 3));
-  normals(g);
-  return g;
-}
-
-/** Warm light lying on the snow round a house. */
-const halo = (): ShaderMaterial =>
-  new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: AdditiveBlending,
-    vertexShader:
-      'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-    fragmentShader:
-      'varying vec2 v;void main(){float r=length(v)*2.;gl_FragColor=vec4(vec3(1.,.58,.30)*(.16*pow(max(0.,1.-r),2.2)),1.);}',
-  });
-
 export interface OutsideUniforms extends Record<string, IUniform> {
   uCars: IUniform;
   uHeadP: IUniform<Vector3>;
@@ -462,6 +371,7 @@ export class Valley {
   private readonly u: OutsideUniforms;
   private readonly tall: boolean;
   private speeds = new Float32Array(1);
+  private village: Village | null = null;
   private readonly rails: Path[];
   /** seconds since the brakes came off; the couplings take up their slack one after another */
   private age = 99;
@@ -608,14 +518,30 @@ export class Valley {
         n(x * 0.11, z * 0.11) * 1.1;
       return Math.max(-6, h) * k;
     };
+    const village = (this.village = new Village(tall, ex));
+    const grade = yield* village.grade(height, cell, nx, nz);
     const g = yield* terrain(
       nx,
       nz,
       (i) => i * cell - ex[0],
       (j) => j * cell - ex[1],
-      height,
+      (x, z) => {
+        const [i, j] = [Math.round((x + ex[0]) / cell), Math.round((z + ex[1]) / cell)];
+        return grade(i, j, height(x, z));
+      },
     );
-    const ground = new Mesh(g, snowMaterial(this.u));
+    const net = g.getAttribute('position').array;
+    /** the ground as it is drawn, between the four corners of a square */
+    const on = (x: number, z: number): number => {
+      const [a, b] = [(x + ex[0]) / cell, (z + ex[1]) / cell];
+      const [i, j] = [clamp(Math.floor(a), 0, nx - 1), clamp(Math.floor(b), 0, nz - 1)];
+      const y = (p: number, q: number): number => net[((j + q) * (nx + 1) + i + p) * 3 + 1] ?? 0;
+      return lerp(lerp(y(0, 0), y(1, 0), a - i), lerp(y(0, 1), y(1, 1), a - i), b - j);
+    };
+    yield* village.raise(on, dist, this.u);
+    this.scene.add(village.group);
+    yield;
+    const ground = new Mesh(g, snowMaterial(this.u, undefined, village.u));
     ground.receiveShadow = ground.castShadow = true;
     yield;
     const pen = this.pen();
@@ -664,7 +590,7 @@ export class Valley {
         0.5 * n(x * 0.01, z * 0.01 + 4) +
         0.75 * Math.max(0, Math.abs(z) / ex[1] - 0.36) +
         0.12;
-      if (f < 0.08 + r() * 0.42 || dist(x, z) < 20) continue;
+      if (f < 0.08 + r() * 0.42 || dist(x, z) < 20 || village.taken(x, z)) continue;
       const s = 17 + r() * 17;
       const away = Math.min(Math.hypot(x - spot.x, z - spot.z), Math.hypot(x - eye.x, z - eye.z));
       if (away < 62) continue;
@@ -672,7 +598,7 @@ export class Valley {
       (fine ? big : wood).setMatrixAt(
         fine ? grown++ : k++,
         m.compose(
-          new Vector3(x, height(x, z) - 0.6, z),
+          new Vector3(x, on(x, z) - 0.6, z),
           new Quaternion().setFromAxisAngle(up, r() * 6.28),
           new Vector3(s * 1.05, s * (0.95 + r() * 0.35), s * 1.05),
         ),
@@ -685,37 +611,6 @@ export class Valley {
     big.castShadow = true;
     big.frustumCulled = false;
     this.scene.add(wood, big);
-    const homes = new InstancedMesh(
-      hut(false),
-      new MeshLambertMaterial({ vertexColors: true }),
-      44,
-    );
-    const panes = new InstancedMesh(hut(true), new MeshBasicMaterial({ vertexColors: true }), 44);
-    const glow = new InstancedMesh(new PlaneGeometry(64, 64).rotateX(-Math.PI / 2), halo(), 44);
-    const at: [number, number][] = [];
-    k = 0;
-    for (let tries = 0; k < 44 && tries < 9000; tries++) {
-      const near = k < 26;
-      const x = near ? (tall ? 60 : 420) + (r() - 0.5) * 420 : (r() * 2 - 1) * ex[0] * 0.8;
-      const z = near ? (tall ? 60 : 215) + (r() - 0.5) * 240 : (r() * 2 - 1) * ex[1] * 0.7;
-      if (dist(x, z) < 30 || at.some(([a, b]) => Math.hypot(a - x, b - z) < 24)) continue;
-      at.push([x, z]);
-      m.compose(
-        new Vector3(x, height(x, z) - 0.8, z),
-        new Quaternion().setFromAxisAngle(up, (r() < 0.5 ? 0 : 1.57) + r() * 0.4),
-        new Vector3(1, 1, 1).multiplyScalar(1.05 + r() * 0.5),
-      );
-      homes.setMatrixAt(k, m);
-      panes.setMatrixAt(k, m);
-      glow.setMatrixAt(k++, m.setPosition(x, height(x, z) + 4, z));
-    }
-    homes.castShadow = true;
-    for (const h of [homes, panes, glow]) {
-      h.count = k;
-      h.frustumCulled = false;
-      this.scene.add(h);
-    }
-
     this.scene.add(new HemisphereLight('#3f7d86', '#0f2a2e', 0.34), this.moon, this.moon.target);
     this.moon.position.set(-980, 520, -560);
     this.moon.castShadow = true;
@@ -750,6 +645,7 @@ export class Valley {
   /** intro 0..1 pulls back from the engine while the word is laid; dive 0..1 goes down to a lit window. */
   update(dt: number, intro: number, dive: number, still: boolean): void {
     this.age += dt;
+    if (this.village && !still) this.village.u.uClock.value += dt;
     sheen.value = 0.5;
     this.u.uWrite.value =
       intro >= 1 ? 1e3 : lerp(this.tall ? 0 : this.from, 1.2, step3(0.04, 0.9, intro));
@@ -770,7 +666,10 @@ export class Valley {
 
     const cam = this.camera;
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const [wide, high] = this.tall ? TALL_SPAN : WIDE_SPAN;
+    const [wide, full] = this.tall ? TALL_SPAN : WIDE_SPAN;
+    // a tablet held upright has more width than the word needs: it comes nearer, and the word stands higher
+    const slab = this.tall ? step3(0.6, 0.7, cam.aspect) : 0;
+    const high = lerp(full, 1080, slab);
     const D = Math.max(
       wide / (2 * half * cam.aspect),
       high / (2 * half * (this.tall ? 0.94 : 1.0)),
@@ -797,7 +696,7 @@ export class Valley {
     this.look.set(
       lerp(0, target.x, glide),
       lerp(0, target.y, glide),
-      lerp(this.tall ? 100 : 62, target.z, glide),
+      lerp(this.tall ? lerp(100, 150, slab) : 62, target.z, glide),
     );
     const pitch = lerp(
       this.tall ? 1.16 : 0.92,
@@ -818,9 +717,10 @@ export class Valley {
 
   dispose(): void {
     this.train.dispose();
+    this.village?.dispose();
     this.moon.dispose();
     this.scene.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
+      if (!(o instanceof Mesh || o instanceof Points)) return;
       (o.geometry as BufferGeometry).dispose();
       (o.material as Material).dispose();
     });

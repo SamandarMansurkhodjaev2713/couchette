@@ -208,7 +208,8 @@
 }
 .done-acts {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 0 28px;
 }
 /* the printer feeds the paper line by line, then the punch goes through */
 .printed {

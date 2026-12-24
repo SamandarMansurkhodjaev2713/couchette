@@ -1,3 +1,4 @@
+import { rails } from '../audio/rails';
 import type { Kind } from '../content/types';
 import { choice, choose, watch } from '../state/choice';
 import {
@@ -16,6 +17,8 @@ import {
   taken,
   today,
 } from '../state/nights';
+import { tab } from '../state/store';
+import { keep, ticket } from '../state/ticket';
 import { $, $$, calm, copy, lang, onSpeak } from './dom';
 
 let t = copy.booking;
@@ -65,6 +68,15 @@ export function booking(): void {
   let pick: number[] = [];
   let total = 0;
 
+  // what has been filled in waits for whoever looks something up and comes back
+  const DRAFT = 'draft';
+  const [w, n, address] = (tab(DRAFT) ?? '').split('\n');
+  if (w) way.value = w;
+  if (n) people.value = n;
+  if (address) email.value = address;
+  form.addEventListener('input', () =>
+    tab(DRAFT, [way.value, people.value, email.value].join('\n')),
+  );
   date.min = iso(today());
   date.max = iso(plus(today(), HORIZON));
   name.value = choice().name;
@@ -173,6 +185,7 @@ export function booking(): void {
     for (const id of ['date', 'name', 'email', 'places'] as const)
       if ($(`#${id}-error`).textContent) $(`#${id}-error`).textContent = t.err[id];
     if (!done.hidden) print();
+    head();
   });
 
   const print = (): void => {
@@ -197,6 +210,8 @@ export function booking(): void {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    // pressed twice, paid once
+    if (pay.hasAttribute('aria-busy')) return;
     payError.textContent = '';
     const need = choice().kind === 'two' ? 2 : Number(people.value);
     const bad: [string, string][] = [];
@@ -209,6 +224,7 @@ export function booking(): void {
       fail(id, bad.find((b) => b[0] === id)?.[1] ?? '');
     const first = bad[0];
     if (first) {
+      rails.refuse();
       (
         document.getElementById(first[0]) ?? $<HTMLElement>('[data-places] input:not(:disabled)')
       ).focus();
@@ -223,13 +239,22 @@ export function booking(): void {
         const no = $<HTMLInputElement>('[data-decline]');
         if (no.checked) {
           no.checked = false;
+          rails.refuse();
           payError.textContent = t.err.pay;
           payError.focus();
           return;
         }
-        print();
-        $('.desk').hidden = true;
-        done.hidden = false;
+        const { kind, day } = choice();
+        keep({
+          kind,
+          day,
+          berths: [...pick].sort((a, b) => a - b),
+          name: name.value.trim(),
+          back: way.value === 'tz',
+          people: Number(people.value),
+        });
+        rails.printed();
+        show();
         done.focus({ preventScroll: true });
         scrollTo({ top: 0, behavior: 'instant' });
       },
@@ -239,12 +264,36 @@ export function booking(): void {
   const back = (): void => {
     done.hidden = true;
     $('.desk').hidden = false;
+    head();
   };
+  /** The counter closes and the printed ticket lies on it; the next visit finds it there. */
+  const show = (): void => {
+    print();
+    $('.desk').hidden = true;
+    done.hidden = false;
+    head();
+  };
+  const head = (): void => {
+    $('h1').textContent = done.hidden ? t.title : copy.mine.cta;
+    $('.page-head p').hidden = !done.hidden;
+  };
+  const m = ticket();
+  const asks = new URLSearchParams(location.search);
+  if (m && (!asks.has('kind') || asks.get('kind') === m.kind) && !asks.has('night')) {
+    way.value = m.back ? 'tz' : 'zt';
+    people.value = String(m.people);
+    name.value = m.name;
+    pick = m.berths;
+    choose({ kind: m.kind, day: m.day, name: m.name });
+    show();
+  }
   $('[data-change]').addEventListener('click', () => {
     back();
     date.focus();
   });
   $('[data-again]').addEventListener('click', () => {
+    keep(null);
+    tab(DRAFT, '');
     back();
     form.reset();
     pick = [];

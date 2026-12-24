@@ -1,6 +1,7 @@
+import { tidy } from './tidy';
 import type { Copy } from './types';
 
-export const ru: Copy = {
+export const ru: Copy = tidy<Copy>({
   htmlLang: 'ru',
   titles: {
     home: 'Couchette. Цюрих 21:04, Триест 07:12',
@@ -31,10 +32,15 @@ export const ru: Copy = {
   sound: { on: 'Звук включён', off: 'Звук выключен' },
   lamp: {
     label: 'Лампа для чтения',
-    on: 'Лампа горит: видно купе',
-    off: 'Лампа погашена: видно ночь',
+    on: 'Погасить лампу: видно ночь',
+    off: 'Зажечь лампу: видно купе',
   },
   wipe: 'ПРОТРИ',
+  advice: {
+    hand: 'Протрите стекло рукой',
+    thumb: 'Проведите по стеклу вбок',
+    lamp: 'Зажгите лампу',
+  },
   night: 'Ночь по остановкам',
   stops: [
     ['21:04', 'Цюрих'],
@@ -45,6 +51,15 @@ export const ru: Copy = {
     ['07:12', 'Триест'],
   ],
   ticket: { cta: 'Купить билет', from: 'от 49 €' },
+  mine: {
+    cta: 'Ваш билет',
+    show: 'Показать билет',
+    yours: 'ваша',
+    night: 'Ваша ночь: {day}.',
+    window: 'Вот ваше окно',
+    lamp: 'Лампа в нём уже горит. Вагон 5, купе 7.',
+    morning: 'Доброе утро, {name}. Это Адриатика.',
+  },
   hero: {
     vh: 'Couchette, ночной поезд.',
     a: 'Цюрих',
@@ -239,6 +254,7 @@ export const ru: Copy = {
       valid: 'Демо-билет. По нему не ехать.',
       change: 'Изменить',
       again: 'Начать заново',
+      home: 'Вернуться к поезду',
       wagon: 'Вагон 5, купе 7',
     },
     nojs: 'Для покупки нужен JavaScript. Без него напишите на nachtzug@couchette.example: какая ночь, какое место и сколько вас.',
@@ -248,4 +264,4 @@ export const ru: Copy = {
     body: 'Много снега, перрона нет. Мы его уже проехали.',
     back: 'Вернуться на свою полку',
   },
-};
+});

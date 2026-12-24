@@ -175,7 +175,7 @@ const L: Record<string, Letter> = {
 };
 
 /** Centripetal Catmull-Rom through the control points, resampled to equal steps. */
-function smooth(src: P2[], step: number): P2[] {
+export function smooth(src: readonly (readonly [number, number])[], step: number): P2[] {
   const P = [src[0] as P2, ...src, src[src.length - 1] as P2];
   const raw: P2[] = [];
   const mix = (a: P2, b: P2, t0: number, t1: number, u: number): P2 => {

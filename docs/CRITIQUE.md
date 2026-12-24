@@ -140,6 +140,83 @@ One line per finding: what was wrong and where, what was done, how it was checke
 - “Sleeper for two” broke the head of the table on the phone into two lines. It says “Sleeper” there.
 - The steel clip under the ticket looked like an empty white bar on the phone. It is gone.
 
+## Round 23, nobody flies through the night
+
+- A stop chosen on the line of the night was reached by rolling through everything in between: four scenes in a second, none of them seen. Neighbours are still rolled to. Anything further closes the curtain of the compartment, the page moves behind it in one step, and the little train on the sill makes the journey meanwhile. A test counts the places the page has been to: two.
+- The first curtain was a red gradient with folds of equal width. The cloth keeps its length now, so pushed together it stands deep and narrow, pulled flat it is almost smooth; the hem hangs on its own spring and arrives later.
+- A hand that turned the wheel during the journey was overruled. It wins: the curtain turns round where it is.
+- The page and the hour were measured with a window whose address bar comes and goes. They are measured with the tallest state, and a phone turned on its side stays at the same minute.
+
+## Round 24, what a hand feels
+
+- Only the big buttons answered a press. The lamp switch gives a little under the pointer and turns past half under a finger; tabs come down on their slide and go up under a press; a stop on the line gets a lamp on its platform; the three windows raise their blind by a hand's breadth.
+- On a phone the pliers stayed closed after a tap, because a phone keeps the last thing touched "pointed at". They open when the finger is lifted.
+- The timetable opened in half a second and let the page roll underneath. The links are there after a quarter of a second, the night behind stands still, and on a phone the sheet goes back up with the finger that pushes it.
+- The boards of the berths were the same steel as the ladder. They are mahogany under brown lacquer: flames, pores, scratches from buckles, wood bare at the edges. Rails and ladder are brass, bright where hands go, nearly black at the sides and beside the brackets, with the lamp drawn out along the tube.
+- Sound was one loop with a click. There are four beds that follow the hour, and every blow differs a little from the one before.
+
+## Round 25, a village and not crumbs
+
+- Seen from above the houses lay on the snow like crumbs: no street, no reason to stand where they stood. There is a road through the valley now, and everything has its reason: a main street with lamps, two lanes, a church on its own green, a station with a lit platform, farms at the end of their lanes. The road is cut into the slope and the plough has left banks.
+- Round lights hung over every house and made it pink. The light lies on the snow, under the lamps and in front of the doors, and dies out on the walls above.
+- Nothing but the train moved. Wood smoke rises from a third of the chimneys and leans the same way everywhere, with its shadow on the snow.
+- The first picture had an empty hill behind the engine. A farmhouse stands on it with two storeys of windows.
+
+## Round 26, somebody has bought a berth
+
+- After the ticket was printed the site went on selling it. Now the board of the train carries a reservation card with the name, carriage and berth, the ticket on the sill is punched, the timetable and the last paper show it, the night is marked in the table and the morning says good morning by name. It stays after a reload and in the other language, and the counter offers to change it or to start again.
+- On a tablet held upright the word was small and the board covered its last row; the scene comes nearer and stands higher. On a phone lying on its side the board is one line along the sill, so that the picture keeps its height.
+
+## Round 27, black squares
+
+Black steps the size of a fist lay over the valley and over the compartment. One pixel that is not a number is enough: the glow reads the scene at an eighth to a sixty-fourth of its size, and there such a pixel is a square. The sources were found by drawing the page with each program left out in turn and by asking the graphics chip what it makes of each formula.
+
+| Where                           | Formula                                                                  | What went in                                                                                                              | What came out                                    |
+| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Smoke over the village chimneys | `pow(1. - t, 1.25)`                                                      | `t` is interpolated along the plume; at its upper edge antialiasing takes it a little past 1, and the base turns negative | not a number, 567 pixels in the first picture    |
+| Brass rails and ladder          | `pow(nc, mix(520., 60., rough * 2.))`, the lamp drawn out along the tube | worn brass has a roughness of 0.65, `mix` runs on past its end and the exponent is −78; away from the lamp the base is 0  | infinity; times a lamp that is off, not a number |
+
+Both are repaired where they were made: `t` is clamped, the mix ends at 60. Four more powers of `1 - cos` and two normalisations that could meet a zero vector were closed the same way, though none of them had failed. Behind that stands a net: every shader writes its light through one function that compares the bits of the number, because a compiler may take `isnan()` for always false. Checked at 25 places of the page on a computer and on a phone: none left. With the two old formulas put back, the same check fails at five places out of nine.
+
+What let it through: the storyboard of that evening already showed the squares, and it was read for its timing. Every sheet is now looked at for what is wrong in it before anything else is started.
+
+## Round 28, the wait and the end
+
+- For two seconds a first visit looked at a photograph while the valley was being built. It snows on it now from the first paint, both clocks show 21:03 and count the seconds with their colon, and the train leaves nine tenths of a second earlier. The snow belongs to the page and not to the scene, so nothing the scene is busy with can hold it up.
+- The sill said 21:04 while the board still said 21:03. One clock, twice.
+- The last page was a fifth of a screen of travel long and its heading was cut on a tablet. It stays on the sill now for more than half a screen, and the day goes by behind it: the sun crosses over and sets, the coast lights up, boats come out and the lighthouse turns. At 20:48 the row "from Trieste" lights up. The same train, from the other end of the night.
+- After the purchase the last paper still asked who was travelling. It names the berth.
+- In Russian, lines ended on "с", "в" and "и", and "24" stood on another line than its "€". Texts are set by a small compositor now.
+- At 768 wide the six hours ran into each other; at 550 high the clock was cut by the sill; on a phone lying on its side the punch stood on the price.
+
+## Round 29, strangers at the window
+
+The site was handed to people who had never seen it, and to a script that presses everything.
+
+- Nobody was told that the pane can be wiped or that the lamp is a switch. A small enamel plate says it, the kind that is screwed under a carriage window. It names one thing at a time, does it itself when pressed, and is gone for good after the first success. The cursor is a hand over the wet glass, and the words beside the lamp say what a press will do.
+- The hand and its streak did not meet: a point was measured against the window, though the picture ends at the sill, so near the lower edge the glass came clear some 80 pixels above the finger. It is measured against the picture now.
+- People pressed the three lit windows of the other train and nothing happened. The windows are the choice.
+- Back from the counter led to a stop visited long before, because its name was still in the address. Every entry of the history keeps its own place, and a stop leaves no name behind.
+- Whoever scrolled before the scene was built saw the engine at 21:03 and a clock at 22:30. The picture of each stop is there ahead of the scene and follows the clock; after ten seconds nobody waits for the scene any more.
+- Between daybreak and the sea a whole screen passed without a word. The paper comes up after half of that.
+- The first picture stood still. It comes to rest while the scene is on its way, and ends exactly where the scene begins.
+- The heading about dinner stuck out of its card between 1400 and 1500 pixels; small print on the sill and in the cards was small on a large window. It grows with the window now.
+- Paid twice when pressed twice; an address that was typed and then lost; a printed ticket with no way back to the train; a press on the page one is on already loaded it again. All four are gone.
+
+## Who looked, and what it changed
+
+- **Art director.** One frame without the logo must still be ours: the window of the twin at a quarter past midnight is. The first frame was not until the village got its streets.
+- **Product designer.** A visitor wants a berth on a night: from any stop it is one press on the sill. What stood in the way was a shop that forgot its customer.
+- **Psychologist.** The curiosity is in the steamed pane, the reward is the berth with your name on the board. The tired moment was the end, and now the day goes by there.
+- **Information architect.** After the timetable, the language, a reload and a turn of the phone the minute of the night is the same.
+- **Interface and system.** One slide for every tab and one press for every button; the hole in the ticket sits where the ring is drawn, at every size.
+- **Motion.** The curtain, the lamp switch and the timetable are springs and can be turned round half way.
+- **Three dimensions.** Mahogany, brass, wool and glass were made for the distance at which they are seen. The trees beside the line are still cards.
+- **Editor.** No sentence here would fit another site, apart from the labels of the form.
+- **Accessibility.** The line of the night is a list of links, papers come up for the keyboard, and with reduced motion the train stands and nothing is missing.
+- **Frontend architect.** The whole village, lamps and smoke included, is four draw calls. The snow costs the main thread nothing.
+- **Acceptance.** Found the black squares, the clock that lost its colon on a phone, and the berth sold twice.
+
 ## Still weak
 
 - Trees beside the line are cards with depth, not models: seen from the side they would be thin. The window never shows them so.

@@ -46,10 +46,10 @@ void main(){
  vec3 col;
  if(inside&&abs(slot)<1.5){col=c*(vec3(1.,.72,.48)*on*(4.9*l/(1.+2.1*l)+.10)+uSky*(.10+.10*smoothstep(1.4,0.,vP.z))+vec3(.0016,.0026,.0026));col+=uEmit*vec3(1.,.74,.46)*(on*8.+.01);}
  else{ // lacquer outside: platform lamps above, a dark reflection of our own side below
-  vec3 R=reflect(-V,N);float F=(.05+.95*pow(1.-max(dot(N,V),0.),5.))*(1.-.8*dirt)*(1.-ice);
+  vec3 R=reflect(-V,N);float F=(.05+.95*pow(1.-clamp(dot(N,V),0.,1.),5.))*(1.-.8*dirt)*(1.-ice);
   col=c*(vec3(.80,.94,.88)*l*.42*uPlat+uSky*.5)+F*(uSky*1.6+vec3(.8,.94,.88)*uPlat*.55*smoothstep(.55,.75,R.y)*smoothstep(.95,.8,R.y));
   col+=vec3(.9,.98,.92)*uPlat*pow(max(dot(N,normalize(V+vec3(.1,1.4,.8))),0.),60.)*.10;}
- o=vec4(col,1.);}
+ o=vec4(ok(col),1.);}
 `;
 const TINT: Record<string, [string, number, boolean]> = {
   lacquer: ['#0c4643', 0.3, false],

@@ -21,8 +21,10 @@ import {
   WebGLRenderTarget,
   type Object3D,
 } from 'three';
+import './sane';
 import type { Kind } from '../content/types';
 import { model, picture, release } from './assets';
+import { Curtain } from './curtain';
 import { Fog } from './fog';
 import { Glass } from './glass';
 import { Land } from './land';
@@ -47,6 +49,10 @@ export interface StageOptions {
   /** true while something on the page itself is moving and wants the graphics card */
   busy?: () => boolean;
   onJoint?: (strength: number) => void;
+  /** the curtain starts to move: true when it is pulled shut */
+  onCurtain?: (shut: boolean) => void;
+  /** the train on the next track begins to go by */
+  onPassing?: () => void;
 }
 
 interface Pose {
@@ -90,6 +96,11 @@ const hash = (n: number): number => {
 export class Stage {
   /** scroll target 0..5; whole numbers are stops, fractions are the way between them */
   target = 0;
+  /** what is left of the page after the last stop is the day itself, 0 to 1 */
+  later = 0;
+  /** how much of the scene the last page covers from below, 0 to 1 */
+  floor = 0;
+  private eve = 0;
   u = 0;
   lamp = false;
   /** the lost page: no villages, one lamp in the dark */
@@ -105,6 +116,7 @@ export class Stage {
   private readonly r: WebGLRenderer;
   private readonly land = new Land();
   private readonly post = new Post();
+  private readonly curtain = new Curtain();
   private readonly cam = new PerspectiveCamera(60, 1, 0.02, 60);
   private readonly outCam = new PerspectiveCamera(60, 1, 0.05, 2000);
   private readonly out: WebGLRenderTarget;
@@ -138,6 +150,8 @@ export class Stage {
   private cost = 12;
   private beat = 16.7;
   private since = 0;
+  /** share of the last half second's frames that came a beat late */
+  private late = 0;
   private roof = 1;
   private readonly ray = new Raycaster();
   private dead = false;
@@ -192,7 +206,7 @@ export class Stage {
     this.rest = this.loadRest(parts);
     // on a quick line everything is ready before the train moves; on a slow one it leaves on time
     // and the rest of the night is prepared after it has arrived in the picture
-    if (this.introT < 1) await Promise.race([this.rest, new Promise((ok) => setTimeout(ok, 1500))]);
+    if (this.introT < 1) await Promise.race([this.rest, new Promise((ok) => setTimeout(ok, 600))]);
   }
 
   private go: () => void = () => undefined;
@@ -332,6 +346,80 @@ export class Stage {
   /** 0..1, the mist that waits for the mountain */
   private open = 0;
 
+  private behind: (() => void) | null = null;
+  private wait = 0;
+  private cold = true;
+
+  /**
+   * Goes to another hour without flying through the night: the curtain is pulled shut, `then` moves
+   * the page, and it opens on whatever is there. A second call before it is shut replaces the first.
+   */
+  travelTo(then: () => void): void {
+    this.skipIntro();
+    this.behind = then;
+    if (!this.curtain.closing) this.o.onCurtain?.(true);
+    this.curtain.pull(true);
+    this.wait = 0;
+  }
+  /** A hand on the page takes it back: a curtain that is not shut yet opens where it was. */
+  stay(): boolean {
+    if (!this.behind) return false;
+    this.behind = null;
+    this.curtain.pull(false);
+    this.o.onCurtain?.(false);
+    return true;
+  }
+  get travelling(): boolean {
+    return this.curtain.closing;
+  }
+
+  /** Everything the place needs is built, so the curtain may open on it. */
+  private there(u: number): boolean {
+    if (u < 0.42) return true;
+    return this.inside && (u < 2.5 || u >= 3.5 || this.pass !== null);
+  }
+
+  private veil(dt: number): void {
+    const { curtain, target } = this;
+    const lag = Math.abs(target - this.u);
+    // a throw across half the night would only flicker past: it gets the curtain as well
+    if (!curtain.closing && lag > 1.05 && this.inside) {
+      curtain.pull(true);
+      this.o.onCurtain?.(true);
+      this.wait = 0;
+    }
+    if (!curtain.out) return;
+    curtain.update(dt);
+    if (!curtain.closing || !curtain.shut) return;
+    if (this.behind) {
+      this.behind();
+      this.behind = null;
+      return; // the page has moved, the new hour is read in the next frame
+    }
+    this.arrive(target);
+    this.wait += dt;
+    const calm = Math.abs(target - this.last) < 0.8 * dt;
+    if (this.wait > 0.09 && (calm || this.wait > 0.6) && (this.there(target) || this.wait > 9)) {
+      curtain.pull(false);
+      this.o.onCurtain?.(false);
+    }
+  }
+  private last = 0;
+
+  /** Stands at an hour at once, with nothing left over from the way there. */
+  private arrive(u: number): void {
+    this.u = u;
+    this.door = u > 0.4 && this.inside ? 1 : 0;
+    this.held = false;
+    this.toward = 0;
+    this.asked = u;
+    if (u < 1.35) this.fog.say(this.word);
+    if (this.introT < 1) {
+      this.introT = 1;
+      this.go();
+    }
+  }
+
   get ready(): boolean {
     return this.inside;
   }
@@ -377,6 +465,17 @@ export class Stage {
     return u > -0.02 && u < 1.02 && v > -0.02 && v < 1.02 ? { u, v } : null;
   }
 
+  /** Which compartment of the other train lies under the pointer, while it stands beside this one. */
+  across(x: number, y: number): Kind | null {
+    if (!this.glass || this.curtain.closing || Math.abs(this.u - 2) > 0.14) return null;
+    this.ray.setFromCamera(new Vector2(x, y), this.outCam);
+    const { origin: a, direction: d } = this.ray.ray;
+    const t = (-2.3 - a.z) / d.z;
+    const [px, py] = [a.x + d.x * t - this.twinX, a.y + d.y * t];
+    if (d.z >= 0 || py < 0.95 || py > 2.45 || Math.abs(px) > 3.2) return null;
+    return px < -1.06 ? 'seat' : px > 1.06 ? 'two' : 'four';
+  }
+
   scene(): 'valley' | 'berth' | 'pass' | 'sea' {
     const u = this.u;
     if (this.door < 0.5) return 'valley';
@@ -402,7 +501,9 @@ export class Stage {
     // the scroll asks, the train answers with a little mass
     if (still) this.u = Math.round(this.target);
     else {
-      const goal = this.settle(dt);
+      this.veil(dt);
+      this.last = this.target;
+      const goal = this.curtain.closing ? this.u : this.settle(dt);
       this.u += (goal - this.u) * (1 - Math.exp(-dt / 0.16));
       if (Math.abs(goal - this.u) < 0.0004) this.u = goal;
     }
@@ -418,7 +519,11 @@ export class Stage {
     // own clock, so it can never be left standing there. Ahead of the download the valley simply stays.
     if (!this.inside) this.held = u > 0.2;
     else if (still || this.lonely) this.door = this.lonely || u >= 0.5 ? 1 : 0;
-    else this.door = clamp(this.door + (u > (this.door > 0.5 ? 0.38 : 0.42) ? dt : -dt) / PASSING);
+    else {
+      const was = this.door;
+      this.door = clamp(was + (u > (was > 0.5 ? 0.38 : 0.42) ? dt : -dt) / PASSING);
+      if (was !== this.door && was % 1 === 0) this.o.onPassing?.();
+    }
     p.uCover.value = this.door;
     p.uRun.value = (p.uRun.value + dt * 9) % 1000;
     if (where === 'valley') {
@@ -460,13 +565,20 @@ export class Stage {
     if (where !== 'pass') this.passSeen = false;
     this.post.u.uTex.value = this.main.texture;
     this.post.render(this.r);
+    // drawn once while nobody waits for it, so that its first pull does not build a pipeline
+    if (this.curtain.out || (this.cold && this.inside && this.introT >= 1)) {
+      this.curtain.draw(this.r, this.time, p.uDayP.value, this.lampNow);
+      this.cold = false;
+    }
   }
 
   private toMain(scene: Scene, cam: PerspectiveCamera): void {
     // behind the passing train only the strip that can still be seen is drawn
     const cover = this.post.u.uCover.value;
     const x = lerp(2.72, -2.72, cover);
-    const [a, b] = cover <= 0 || cover >= 1 ? [-1, 1] : x > 0 ? [-1, x - 0.98] : [x + 0.98, 1];
+    const slit = this.curtain.out ? this.curtain.open : 1;
+    const [l, r] = cover <= 0 || cover >= 1 ? [-1, 1] : x > 0 ? [-1, x - 0.98] : [x + 0.98, 1];
+    const [a, b] = [Math.max(l, -slit), Math.min(r, slit)];
     if (b <= a) return;
     const { main } = this;
     main.scissorTest = b - a < 2;
@@ -514,6 +626,7 @@ export class Stage {
     L.uBlur.value = Math.max(0.004, this.speed / 170);
     L.uDay.value = day ? lerp(0.42, 1, step3(3.6, 4.7, u)) : 0;
     this.rise(u);
+    this.eve = L.uEve.value = 0;
     L.uCoast.value = day;
     L.uLake.value = day ? 0 : 1;
     L.uTown.value = this.lonely ? 0 : 1;
@@ -639,6 +752,9 @@ export class Stage {
     );
     const moon = (day ? 0 : 1) * dark * (1 - step3(1.3, 1.7, u)) * 0.16;
     room.u.uMoon.value.setRGB(0.66 * moon, 0.98 * moon, moon);
+    const milk = day ? 0 : (1 - step3(1.45, 1.7, u)) * dark * (1 + lamp * 1.6);
+    room.u.uNight.value = day ? 0 : 0.05 * dark * (1 - lamp);
+    room.u.uMilk.value.setRGB(0.075 * milk, 0.068 * milk, 0.052 * milk);
     room.u.uAmb.value = lerp(0.6, 1.4, dawn) * lerp(day ? 0.6 : 0.35, 1, dark);
     room.u.uLamp.value = lamp * lerp(3.6, 0.9, dawn);
     room.u.uEyeIn.value.copy(cam.position);
@@ -733,8 +849,10 @@ export class Stage {
 
   /** Where on the pane the sun stands: that is where it dries first. */
   /** The morning is a morning: under the horizon at five, on the water at ten to six, high at the sea. */
-  private rise(u: number): void {
-    this.land.u.uSunD.value.set(0.34, lerp(-0.02, 0.085, clamp((u - 3.6) / 1.4)), -1).normalize();
+  private rise(u: number, way = 0): void {
+    const y =
+      lerp(-0.02, 0.085, clamp((u - 3.6) / 1.4)) + 1.25 * Math.sin(Math.PI * way) - 0.16 * way ** 4;
+    this.land.u.uSunD.value.set(lerp(0.34, -0.8, way), y, -1).normalize();
   }
 
   private sunSpot(): void {
@@ -833,8 +951,12 @@ export class Stage {
     L.uDist.value = this.dist;
     L.uTime.value = still ? 3 : this.time;
     L.uBlur.value = Math.max(0.004, this.speed / 170);
-    L.uDay.value = 1;
-    this.rise(5);
+    this.eve = still ? this.later : this.eve + (this.later - this.eve) * (1 - Math.exp(-dt / 0.28));
+    // the sun goes over to the other side, sets there, and the lights of the coast come on
+    const dusk = step3(0.6, 0.98, this.eve);
+    L.uDay.value = lerp(1, 0.022, dusk);
+    L.uEve.value = dusk;
+    this.rise(5, clamp(this.eve / 0.78));
     L.uCoast.value = 1;
     L.uLake.value = 0;
     L.uFull.value = 1;
@@ -843,6 +965,10 @@ export class Stage {
     this.head.lerp(this.headTo, 1 - Math.exp(-dt / 0.5));
     const oc = this.outCam;
     this.shore(1);
+    // the last page covers the water from below: the eye goes down until the horizon stands clear of it
+    const tilt = Math.tan((oc.fov * Math.PI) / 360) * 2;
+    const high = Math.min(0.5 + Math.tan(oc.rotation.x) / tilt, (1 - this.floor) * 0.74);
+    oc.rotation.x = lerp(oc.rotation.x, -Math.atan((0.5 - high) * tilt), step3(0, 0.3, this.eve));
     oc.updateProjectionMatrix();
     oc.updateMatrixWorld();
     land.aim(oc, this.main.height);
@@ -855,13 +981,13 @@ export class Stage {
     this.r.render(land.front, oc);
     this.r.autoClear = true;
     const p = this.post.u;
-    p.uExp.value = 1;
-    p.uBloom.value = 0.07;
-    p.uDayP.value = 1;
+    p.uExp.value = lerp(1, 2.3, dusk);
+    p.uBloom.value = lerp(0.07, 0.1, dusk);
+    p.uDayP.value = L.uDay.value;
   }
 
   /**
-   * Resolution follows the price of a frame, in small steps and never twice within two seconds. The
+   * Resolution follows the price of a frame, in small steps and never twice within a second. The
    * measure is the screen itself: the best average it has shown is its beat, and falling behind that
    * beat is what the eye notices, at sixty frames a second as well as at a hundred and twenty.
    * It climbs back when there is room, but not above a size that has already proved too heavy.
@@ -869,14 +995,19 @@ export class Stage {
   private adapt(dt: number): void {
     this.cost += (dt * 1000 - this.cost) * 0.04;
     this.since += dt;
-    if (this.since < 2 || this.introT < 1) return;
+    this.late += ((dt * 1000 > this.beat * 1.5 ? 1 : 0) - this.late) * 0.02;
+    if (this.since < 1.2 || this.introT < 1) return;
     this.beat = Math.min(this.beat, Math.max(6.5, this.cost));
     let q = this.quality;
     const low = this.o.few ? 0.6 : 0.7;
     if (this.cost > this.beat * 1.2 + 0.4) {
       this.roof = Math.max(low, q * 0.96);
       q = Math.max(low, q * 0.92);
-    } else if (this.cost < this.beat * 1.05 + 0.2 && this.since > 6)
+    } else if (this.late > 0.05 && q > 0.8) {
+      // the average still looks well while every fifteenth frame is dropped, and the eye sees those
+      this.roof = q * 0.96;
+      q *= 0.94;
+    } else if (this.cost < this.beat * 1.05 + 0.2 && this.late < 0.01 && this.since > 6)
       q = Math.min(this.roof, q * 1.06);
     if (Math.abs(q - this.quality) < 0.004) return;
     this.quality = q;
@@ -896,6 +1027,7 @@ export class Stage {
       this.fog,
       this.land,
       this.post,
+      this.curtain,
       this.out,
       this.ref,
       this.main,

@@ -30,7 +30,7 @@ vec3 ray(){return normalize((uInv*vec4(vP,1.,1.)).xyz);}
 `;
 
 const LAND = /* glsl */ `
-uniform float uLake,uTown,uCoast,uOwn,uFull;
+uniform float uLake,uTown,uCoast,uOwn,uFull,uEve;
 ${NOISE}${SKY}
 float ridge(float x,float s){
  // folds with worn crests: the bend at the top is rounded, small detail never stands higher than its slope
@@ -81,11 +81,17 @@ vec3 far(vec3 e,vec3 d,float sm){
   float cl=fbm(vec2(d.x*2.2+uTime*.002,d.y*26.));c=mix(c,vec3(1.5,.72,.48),smoothstep(.52,.80,cl)*smoothstep(.03,.10,d.y)*smoothstep(.40,.16,d.y)*.42*uDay);}
  float m=1.-uCoast;
  c=range(c,e,d,15000.,-30.,mix(420.,2350.,m),7400.,3.1,.0,.62,vec2(0),sm);
- c=range(c,e,d,5600.,-30.,mix(150.,1080.,m),3400.,11.7,.10,.34,vec2(0),sm);
+ c=range(c,e,d,5600.,-30.,mix(150.,1080.,m),3400.,11.7,.10,.34,vec2(uEve*.85,46.),sm);
  if(m>.02){
   c=range(c,e,d,mix(2600.,1500.,uLake),-6.,330.*m,1150.,23.3,.55,.13,vec2(.62,24.),sm);
   c=range(c,e,d,1450.,-6.,mix(16.,54.,m)*1.,240.,31.9,1.2,.05,vec2(.80,15.),sm);}
  return c;}
+// fishing boats, and between them the lighthouse that turns once in ten seconds
+const vec2 BOAT[5]=vec2[5](vec2(-.61,.8),vec2(-.33,.5),vec2(.055,1.),vec2(.26,.45),vec2(.52,.7));
+vec3 boat(int i){float n=float(i),on=smoothstep(.35+n*.09,.47+n*.09,uEve);
+ vec3 c=i==1?vec3(.55,1.,.72):i==3?vec3(1.,.34,.20):vec3(1.,.74,.44);
+ if(i==2)on*=.10+2.6*(smoothstep(.93,1.,cos(uTime*.628))+smoothstep(.93,1.,cos(uTime*.628-1.1)));
+ return c*BOAT[i].y*on*(.92+.08*sin(uTime*(1.1+n*.3)+n));}
 void main(){
  vec3 d=ray(),e=uEye;if(d.z>-.02)d.z=-.02;d=normalize(d);
  vec3 c;float wy=mix(-5.,-58.,uCoast);
@@ -100,13 +106,15 @@ void main(){
    vec2 q=p.xz/L+vec2(T*(.10+.07*w),T*(.16-.05*w))*mix(1.,1.4,uCoast);float a=n2(q),b=n2(q+vec2(.35,0)),c2=n2(q+vec2(0,.35));g+=vec2(b-a,c2-a)*k*pow(.86,w);}
   g*=sc*mix(.16,.62,uCoast);
   vec3 n=normalize(vec3(-g.x,1.,-g.y)),r=reflect(d,n);r.y=abs(r.y)+.002;
-  float F=.02+.98*pow(1.-max(dot(-d,n),0.),5.);
+  float F=.02+.98*pow(1.-clamp(dot(-d,n),0.,1.),5.);
   vec3 R;
   if(uCoast>.5){R=skyCol(r);
    float s=max(dot(r,uSunD),0.);float slope=mix(900.,170.,clamp(uFull+.35,0.,1.));
    float gl=exp(-(1.-s)*slope);float sp=smoothstep(.45,.95,n2(p.xz*vec2(.55,.16)+vec2(T*.6,-T*.35))*.6+n2(p.xz*vec2(1.7,.5)-T*.8)*.55);
-   R+=vec3(5.2,2.6,1.35)*gl*(.22+1.5*sp);
-   vec3 body=mix(vec3(.012,.085,.105),vec3(.045,.190,.200),clamp(g.x*2.+.4,0.,1.));
+   R+=vec3(5.2,2.6,1.35)*gl*(.22+1.5*sp)*(1.-uEve);
+   vec3 body=mix(vec3(.012,.085,.105),vec3(.045,.190,.200),clamp(g.x*2.+.4,0.,1.))*(1.-.86*uEve);
+   // every boat stands on its own light, drawn out towards us and broken by the swell
+   if(uEve>.02)for(int i=0;i<5;i++){vec2 q=r.xy/-r.z-vec2(BOAT[i].x,.004);R+=boat(i)*exp(-sq(q.x/.011))*exp(-max(q.y,0.)*7.)*(.25+1.6*sp)*1.5;}
    c=mix(body,R,F);c=mix(c,skyCol(normalize(vec3(d.x,.01,d.z))),smoothstep(2500.,15000.,t)*.85);}
   else{vec3 dd=normalize(vec3(d.x+g.x*.10,-d.y*(1.+g.y*1.4),d.z));vec3 ee=vec3(e.x,2.*wy-e.y,e.z);
    R=far(ee,dd,1.);c=mix(vec3(.004,.016,.018),R*.86,clamp(F*1.25+.10,0.,1.));}
@@ -117,12 +125,13 @@ void main(){
   float tuft=smoothstep(.62,.80,n2(vec2(wx/(1.4*bl),p.z*1.1)))*smoothstep(3.,7.,zg);sn=mix(sn,vec3(.020,.032,.028),tuft*.7);
   vec3 dy=mix(vec3(.15,.13,.10),vec3(.30,.25,.19),nn);sn=mix(sn,dy,uDay);
   // light falling out of our own windows: it rides along with us, the snow under it does not
-  float wn=0.;for(int i=-3;i<=3;i++){float cx=float(i)*1.92,sp=.42+zg*.16;wn+=exp(-pow((p.x-cx)/sp,2.));}
+  float wn=0.;for(int i=-3;i<=3;i++){float cx=float(i)*1.92,sp=.42+zg*.16;wn+=exp(-sq((p.x-cx)/sp));}
   sn+=vec3(1.,.66,.38)*wn*uOwn*exp(-max(zg-2.,0.)*.33)*smoothstep(1.2,2.6,zg)*(.35+nn)*.36;
   for(int i=0;i<4;i++){vec2 q=vec2(p.x-uLampP[i].x,p.z-uLampP[i].z);float r2=dot(q,q)+uLampP[i].y*uLampP[i].y;sn+=uLampC[i]*(.3+nn)*uLampP[i].y/pow(r2,1.5)*1.6;}
   vec3 hz=skyCol(normalize(vec3(d.x,.01,d.z)));c=mix(sn,hz,1.-exp(-zg/900.));
  }else c=far(e,d,0.);
- o=vec4(max(c,0.),1.);}
+ if(uEve>.02&&uCoast>.5)for(int i=0;i<5;i++){vec2 q=(d.xy/-d.z-vec2(BOAT[i].x,.0022))/uPx;float r2=dot(q,q);c+=boat(i)*(exp(-r2*.35)*2.2+.55/(3.+r2)*exp(-r2*.0012));}
+ o=vec4(ok(c),1.);}
 `;
 
 const NEAR = /* glsl */ `
@@ -158,12 +167,12 @@ void main(){
   float k=exp(-(L*L+f.y*f.y)/(R*R))*min(1.,.012/(uBlur+.012)*3.);c+=mix(vec3(.30,.36,.36),vec3(1.,.78,.55),uOwn*.6)*k*.55;}
  // inside a mountain there is only wet stone, lit by us
  if(uTun>0.){float t=(e.z+1.75)/-d.z,x=uDist+e.x+d.x*t,y=e.y+d.y*t;float m=uTun>=1.?1.:smoothstep(0.,.5,uTun*9.-4.5+(e.x+d.x*t)*.5);
-  float st=n2(vec2(x/(.5+uBlur*2.),y*5.))*.6+n2(vec2(x/(3.+uBlur),y*1.3))*.5;float wn=0.;for(int i=-2;i<=2;i++)wn+=exp(-pow((e.x+d.x*t-float(i)*1.92)/.75,2.))*exp(-pow((y-1.5)/.8,2.));
+  float st=n2(vec2(x/(.5+uBlur*2.),y*5.))*.6+n2(vec2(x/(3.+uBlur),y*1.3))*.5;float wn=0.;for(int i=-2;i<=2;i++)wn+=exp(-sq((e.x+d.x*t-float(i)*1.92)/.75))*exp(-sq((y-1.5)/.8));
   vec3 w=vec3(.0015,.0025,.0026)+vec3(1.,.66,.40)*wn*uOwn*st*.020;w+=vec3(.05,.06,.055)*smoothstep(.02,.0,abs(y-2.55-.07*sin(x*.3)))*(.3+uOwn);
   vec3 l=vec3(0);for(int i=0;i<4;i++){vec2 p=vec2(e.x+d.x*t,y)-uLampP[i].xy;p.x=sign(p.x)*max(0.,abs(p.x)-uBlur*.5);float r2=dot(p,p);l+=uLampC[i]*(.02/(.012+r2)+.10*st/(.3+r2));}
   float X=e.x+d.x*t;
   c=mix(c,w+l,m);A=mix(A,1.,m);}
- o=vec4(c,A);}
+ o=ok(vec4(c,A));}
 `;
 
 export class Land {
@@ -177,6 +186,8 @@ export class Land {
     uPx: { value: 0.001 },
     uBlur: { value: 0.2 },
     uDay: { value: 0 },
+    /** the day has passed over the sea: 0 is the morning of the arrival, 1 is the evening of the same day */
+    uEve: { value: 0 },
     uSunD: { value: new Vector3(0.34, 0.055, -1).normalize() },
     uLake: { value: 1 },
     uTown: { value: 1 },

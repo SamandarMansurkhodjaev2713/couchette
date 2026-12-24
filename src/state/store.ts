@@ -27,6 +27,16 @@ export function save(key: string, value: string): void {
   }
 }
 
+/** The same for one tab only; it is forgotten when the tab is closed. */
+export function tab(key: string, value?: string): string | null {
+  try {
+    if (value !== undefined) raw('sessionStorage')?.setItem(PREFIX + key, value);
+    return raw('sessionStorage')?.getItem(PREFIX + key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function once(key: string): boolean {
   try {
     const s = raw('sessionStorage');

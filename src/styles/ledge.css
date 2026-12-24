@@ -41,15 +41,48 @@
   transform: rotate(90deg);
   background: linear-gradient(90deg, #0000 36%, #ffe0b0 36% 64%, #0000 64%), #6b4526;
 }
-.lamp:hover {
-  box-shadow:
-    inset 0 0 0 3px #fff,
-    inset 0 0 0 5px #04100f;
+@media (hover: hover) {
+  .lamp:hover {
+    box-shadow:
+      inset 0 0 0 3px #fff,
+      inset 0 0 0 5px #04100f;
+  }
+  /* the spring is felt before it gives */
+  .lamp:hover i {
+    transform: rotate(9deg);
+  }
+  .lamp[aria-pressed='true']:hover i {
+    transform: rotate(81deg);
+  }
+}
+.lamp:active i {
+  transform: rotate(38deg) scale(0.9);
+  transition-duration: 0.05s;
+}
+.lamp[aria-pressed='true']:active i {
+  transform: rotate(52deg) scale(0.9);
+}
+/* while the plate speaks of the lamp, the switch itself answers */
+.lamp.asks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid #ffe0b0;
+  animation: asks 1.9s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes asks {
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
 }
 .clock {
+  cursor: pointer;
   display: grid;
   width: 10.2em;
-  font-size: 17.5px;
+  font-size: clamp(17.5px, 1.34vw, 21px);
   line-height: 1.12;
 }
 .clock time {
@@ -82,7 +115,7 @@
   display: block;
   height: 100%;
   padding: 37px 4px 0 0;
-  font-size: 18px;
+  font-size: clamp(18px, 1.38vw, 21px);
   line-height: 1.16;
   text-decoration: none;
   white-space: nowrap;
@@ -104,6 +137,22 @@
 }
 .line .past::before {
   background: var(--enamel);
+}
+/* somebody carries a lamp out on the platform */
+.line a::before {
+  transition:
+    background 0.12s,
+    box-shadow 0.2s,
+    transform 0.16s cubic-bezier(0.3, 1.8, 0.6, 1);
+}
+.line a:is(:hover, :focus-visible)::before {
+  background: #ffe3bd;
+  box-shadow: 0 0 0 5px #ffe3bd40;
+}
+.line a:active::before {
+  transform: scale(0.72);
+  background: var(--rose);
+  transition-duration: 0s;
 }
 .line a:hover span {
   text-decoration: underline;
@@ -130,6 +179,7 @@
 }
 
 .ticket {
+  --hole-y: 26px;
   position: relative;
   display: block;
   width: 316px;
@@ -147,7 +197,7 @@
   background: var(--rose);
   clip-path: inset(-20px 0 0);
   mask: radial-gradient(
-    circle at calc(100% - 26px) 26px,
+    circle at calc(100% - 26px) var(--hole-y),
     #0000 var(--hole),
     #000 calc(var(--hole) + 0.7px)
   );
@@ -169,18 +219,25 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 17.5px;
+  font-size: clamp(17.5px, 1.27vw, 20px);
   font-weight: 580;
   white-space: nowrap;
 }
 .ticket-hole {
   position: absolute;
   right: 17px;
-  top: 17px;
+  top: calc(var(--hole-y) - 9px);
   width: 18px;
   height: 18px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* a bought ticket has been through the pliers and stays punched */
+.booked .ticket-paper {
+  --hole: 9px;
+}
+.booked .ticket-hole {
+  display: none;
 }
 /* the holder: a bent steel lip that keeps the lower edge */
 .ticket-clip {
@@ -202,6 +259,12 @@
 }
 .ticket:focus-visible {
   outline-offset: -3px;
+}
+@media (hover: none) {
+  .ticket:hover:not(:active, .struck, :focus-visible) .ticket-paper {
+    transform: none;
+    background: var(--rose);
+  }
 }
 @media (min-width: 761px) {
   .ticket {

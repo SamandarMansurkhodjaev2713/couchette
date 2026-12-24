@@ -90,13 +90,14 @@ export function menu(): void {
 
   const tick = (t: number): void => {
     raf = 0;
-    const dt = Math.min(0.034, (t - last) / 1000 || 0.016);
+    const dt = Math.min(0.25, (t - last) / 1000 || 0.016);
     last = t;
-    const k = want ? 10.5 : 15;
-    // two half steps keep the spring honest at thirty frames a second
-    for (let i = 0; i < 2; i++) {
-      v += ((want - p) * k * k - 2 * k * v) * (dt / 2);
-      p = clamp(p + v * (dt / 2));
+    const k = want ? 12.5 : 15;
+    // short steps keep the spring honest, and the sheet on time even where frames come seldom
+    const n = Math.max(2, Math.ceil(dt / 0.012));
+    for (let i = 0; i < n; i++) {
+      v += ((want - p) * k * k - 2 * k * v) * (dt / n);
+      p = clamp(p + v * (dt / n));
     }
     if (Math.abs(want - p) < 0.002 && Math.abs(v) < 0.05) {
       p = want;
@@ -105,7 +106,10 @@ export function menu(): void {
     place();
     if (p !== want) raf = requestAnimationFrame(tick);
     else if (want) d.classList.add('flat-out');
-    else d.close();
+    else {
+      d.close();
+      document.documentElement.classList.remove('folded');
+    }
   };
   const go = (to: number): void => {
     want = to;
@@ -140,6 +144,8 @@ export function menu(): void {
     e.preventDefault();
     if (d.open) return go(1);
     d.showModal();
+    // the night behind the sheet stands still, whatever the wheel does over it
+    document.documentElement.classList.add('folded');
     measure();
     drive(current(), true);
     place();
@@ -152,7 +158,7 @@ export function menu(): void {
   });
   const close = (): void => {
     if (!d.open) return;
-    if (want) rails.paper();
+    if (want) rails.paper(false);
     go(0);
   };
   $('[data-menu-close]', d).addEventListener('click', () => (want ? close() : go(1)));
@@ -162,6 +168,53 @@ export function menu(): void {
   });
   d.addEventListener('click', (e) => {
     if (e.target === d || e.target === map || e.target === map.parentElement) close();
+  });
+  addEventListener('start', close);
+  // a browser may shut the sheet by itself; the page under it must never stay locked
+  d.addEventListener('close', () => {
+    if (!want) return;
+    [want, p, v] = [0, 0, 0];
+    opener.setAttribute('aria-expanded', 'false');
+    d.classList.remove('open', 'flat-out');
+    document.documentElement.classList.remove('folded');
+  });
+  // On a phone the sheet goes back up with the finger: it is held by the same number the spring moves.
+  let [x0, y0, p0] = [0, 0, 1];
+  let pulled = false;
+  d.addEventListener(
+    'touchstart',
+    (e) => {
+      const f = e.touches[0];
+      if (f) [x0, y0, p0, pulled] = [f.clientX, f.clientY, p, false];
+    },
+    { passive: true },
+  );
+  d.addEventListener(
+    'touchmove',
+    (e) => {
+      const f = e.touches[0];
+      if (!f || !narrow.matches) return;
+      const dy = f.clientY - y0;
+      if (!pulled) {
+        const end = d.scrollTop + d.clientHeight >= d.scrollHeight - 2;
+        if (dy > -10 || Math.abs(f.clientX - x0) * 1.3 > -dy || !end) return;
+        pulled = true;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        d.classList.remove('flat-out');
+      }
+      e.preventDefault();
+      p = clamp(p0 + (dy + 10) / (innerHeight * 0.9), 0, 0.999);
+      v = 0;
+      place();
+    },
+    { passive: false },
+  );
+  d.addEventListener('touchend', () => {
+    if (!pulled) return;
+    pulled = false;
+    if (p < 0.8) close();
+    else go(1);
   });
   new ResizeObserver(() => {
     if (!d.open) return;

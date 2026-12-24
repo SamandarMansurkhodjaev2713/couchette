@@ -17,7 +17,7 @@
   height: 150svh;
 }
 .stop-5 {
-  height: 175svh;
+  height: 190svh;
 }
 .slip {
   pointer-events: auto;
@@ -88,6 +88,19 @@ html:not(.js) .scene {
   transform-origin: 50% 50%;
   visibility: hidden;
 }
+.clock .tick::before,
+.clock .tick::after {
+  background: var(--lacquer);
+}
+/* until then every second is counted */
+.arriving .colon {
+  animation: colon 1s steps(1) infinite;
+}
+@keyframes colon {
+  50% {
+    opacity: 0.12;
+  }
+}
 .live:not(.arriving) .ticked::after {
   animation: tick 0.24s cubic-bezier(0.5, 0, 0.9, 0.6);
 }
@@ -105,6 +118,41 @@ html:not(.js) .scene {
   margin-top: 14px;
   font-size: clamp(18px, 1.5vw, 22px);
   font-weight: 560;
+}
+/* the reservation card in its slot under the names of the towns */
+.booked .plate p:not(.berth) {
+  display: none;
+}
+.plate .berth:not([hidden]) {
+  display: grid;
+  gap: 1px;
+  margin: 16px -14px -4px;
+  padding: 11px 46px 8px 16px;
+  background:
+    linear-gradient(#0a242340, #0a242300 5px),
+    radial-gradient(circle at calc(100% - 23px) 50%, var(--enamel) 8.5px, #0000 9.2px), var(--rose);
+  animation: slot 0.5s 0.25s var(--slide) backwards;
+}
+.berth b {
+  font-size: 1.24em;
+  font-weight: 860;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.berth span {
+  font-size: max(16px, 0.86em);
+  line-height: 1.25;
+}
+@keyframes slot {
+  from {
+    clip-path: inset(100% 0 0);
+    transform: translateY(-100%);
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
 }
 .bolt {
   position: absolute;
@@ -137,13 +185,16 @@ html:not(.js) .scene {
 
 /* 22:30: a menu card */
 .card {
-  width: min(420px, 100vw - 2 * var(--edge));
+  width: min(460px, 100vw - 2 * var(--edge));
   padding: 30px 32px 20px;
   background:
     linear-gradient(90deg, #0000 calc(50% - 1px), #d9907b88 50%, #0000 calc(50% + 1px)), var(--rose);
   color: var(--ink);
   display: grid;
   gap: 16px;
+}
+.card h2 {
+  font-size: clamp(38px, 3.4vw, 50px);
 }
 .js .night .card {
   left: auto;
@@ -174,7 +225,7 @@ html:not(.js) .scene {
 }
 .strip-text p,
 .strip-more {
-  font-size: 17px;
+  font-size: clamp(17px, 1.3vw, 20px);
   line-height: 1.35;
 }
 .kinds {
@@ -211,7 +262,7 @@ html:not(.js) .scene {
   background: #72291d;
   color: #fff;
   box-shadow: inset 0 5px 0 #4d1a11;
-  transition: background 0.12s;
+  transition: box-shadow 0.18s var(--slide);
 }
 .kind-card b {
   font-size: 23px;
@@ -222,8 +273,17 @@ html:not(.js) .scene {
 .kind-card i {
   font-style: normal;
 }
+/* the blind of the window goes up a hand's breadth, and light comes out under it */
 .kind:hover .kind-card {
-  background: #5d2016;
+  box-shadow:
+    inset 0 5px 0 #4d1a11,
+    inset 0 -5px 0 #ffb45e;
+}
+.kind:active .kind-card {
+  box-shadow:
+    inset 0 5px 0 #4d1a11,
+    inset 0 -16px 0 #ffcf94;
+  transition-duration: 0.04s;
 }
 /* the lamp over the chosen compartment */
 .kind input:checked + .kind-card {
@@ -252,7 +312,7 @@ html:not(.js) .scene {
   margin-bottom: 16px;
 }
 .nights {
-  font-size: 19px;
+  font-size: clamp(19px, 1.32vw, 22px);
   width: 100%;
   margin-bottom: 8px;
 }
@@ -287,6 +347,16 @@ html:not(.js) .scene {
 .nights a:hover {
   text-decoration-thickness: 4px;
 }
+.nights a:active {
+  background: var(--rose);
+}
+.nights .mine {
+  font-weight: 820;
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-decoration-color: var(--rose);
+  text-underline-offset: 4px;
+}
 .nights .short {
   display: none;
 }
@@ -306,13 +376,13 @@ html:not(.js) .scene {
 
 /* 07:12 */
 .arrive {
-  width: min(660px, 100vw - 2 * var(--edge));
+  width: min(720px, 100vw - 2 * var(--edge));
   padding: 30px 34px 30px;
   background: var(--rose);
   color: var(--ink);
 }
 .arrive h2 {
-  font-size: clamp(44px, 5.4vw, 88px);
+  font-size: clamp(44px, 4.9vw, 72px);
   line-height: 0.88;
 }
 .arrive-form {
@@ -320,6 +390,21 @@ html:not(.js) .scene {
   grid-template-columns: 1fr auto;
   gap: 6px 12px;
   margin-top: 24px;
+}
+.arrive h2 span {
+  display: block;
+}
+.arrive .own {
+  max-width: 24em;
+  margin-top: 14px;
+}
+.booked .arrive-form {
+  grid-template-columns: auto;
+  justify-content: start;
+  margin-top: 16px;
+}
+.booked .arrive-form :is(label, input) {
+  display: none;
 }
 .arrive-form label {
   grid-column: 1 / 3;
@@ -374,6 +459,13 @@ html:not(.js) .scene {
   .arrive h2 {
     font-size: 46px;
   }
+  .clock {
+    font-size: 15.5px;
+    line-height: 1.12;
+  }
+  .clock time {
+    font-size: 27px;
+  }
   .line a {
     padding-top: 32px;
     font-size: 16.5px;
@@ -393,7 +485,7 @@ html:not(.js) .scene {
   .line a span {
     display: none;
   }
-  .clock span {
+  .clock > span {
     display: none;
   }
   .clock {
@@ -401,6 +493,167 @@ html:not(.js) .scene {
   }
   .ticket {
     width: 270px;
+  }
+}
+
+/* a tablet upright: six hours share a short sill */
+@media (max-width: 900px) and (min-width: 761px) and (min-height: 481px) {
+  .line a {
+    font-size: 14px;
+    letter-spacing: -0.02em;
+  }
+  .ledge {
+    gap: 16px;
+  }
+  .ticket {
+    width: 246px;
+  }
+  .ticket-paper {
+    inset: 0 12px 0 6px;
+    padding: 0 18px;
+  }
+}
+
+/* a phone on its side: the board becomes one line along the sill, and the picture keeps its height */
+@media (max-height: 480px) and (min-width: 600px) {
+  :root {
+    --ledge: 62px;
+  }
+  .top .brand {
+    height: 44px;
+    font-size: 21px;
+  }
+  .top .tab {
+    height: 42px;
+  }
+  .top .tab-paper {
+    height: 44px;
+  }
+  .js .night .slip {
+    max-height: calc(100svh - var(--ledge) - 52px);
+  }
+  .slip h2 {
+    font-size: 27px;
+  }
+  .ticket [data-ticket-kind] {
+    display: none;
+  }
+  .plate {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    padding: 12px 34px 9px;
+  }
+  .plate h1 {
+    display: flex;
+    gap: 26px;
+    font-size: 31px;
+    white-space: nowrap;
+  }
+  .plate h1 .run {
+    gap: 0.3em;
+  }
+  .plate p:not(.berth) {
+    display: none;
+  }
+  .plate .berth:not([hidden]) {
+    margin: -4px -22px -2px 0;
+    padding-block: 6px 4px;
+    font-size: 16px;
+  }
+  .bolt {
+    width: 9px;
+    height: 9px;
+  }
+  .card,
+  .sign {
+    padding: 16px 22px 12px;
+    gap: 7px;
+  }
+  .card .roomy {
+    display: none;
+  }
+  .strip {
+    grid-template-columns: 1fr;
+    padding-block: 12px 10px;
+    gap: 8px;
+  }
+  .strip-text p,
+  .strip .strip-more {
+    display: none;
+  }
+  .kind-card {
+    min-height: 48px;
+    padding: 12px 14px 6px;
+  }
+  .kind-card b {
+    font-size: 19px;
+  }
+  .sheet {
+    padding: 12px 22px 6px;
+  }
+  .sheet h2 {
+    font-size: 25px;
+    margin-bottom: 4px;
+  }
+  .nights caption,
+  .sheet .small,
+  .nights tbody tr:nth-child(n + 4) {
+    display: none;
+  }
+  .nights {
+    font-size: 17px;
+    margin-bottom: 0;
+  }
+  .nights a,
+  .nights tbody th,
+  .nights tbody td {
+    height: 44px;
+    min-height: 44px;
+  }
+  .nights thead th {
+    height: 24px;
+  }
+  .arrive {
+    padding: 14px 22px 16px;
+  }
+  .arrive h2 {
+    font-size: 32px;
+  }
+  .arrive-form {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .arrive-form label {
+    grid-column: auto;
+  }
+  .arrive-form input,
+  .arrive-form .punch {
+    min-height: 46px;
+  }
+  .lamp {
+    width: 46px;
+    height: 46px;
+  }
+  .lamp i {
+    inset: 10px;
+  }
+  .clock time {
+    font-size: 26px;
+  }
+  .ticket b {
+    font-size: 20px;
+  }
+  .ticket {
+    --hole-y: 50%;
+  }
+  .ticket-row {
+    font-size: 16px;
+    padding-right: 36px;
+  }
+  .ticket-clip {
+    display: none;
   }
 }
 

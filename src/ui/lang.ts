@@ -4,6 +4,7 @@ import { PATHS, render } from '../pages/html';
 import { save } from '../state/store';
 import { $, $$, calm, lang, speak, hold } from './dom';
 import { Board } from './flap';
+import { fresh, keep } from './place';
 
 const TEXTS = [
   'aria-label',
@@ -46,12 +47,23 @@ let board: Board | null = null;
 const letters = (): Promise<unknown> =>
   document.fonts.load('860 40px Overpass', 'ЖRя').catch(() => undefined);
 
+/** The page in the other language, made while the hand is still on its way to the button. */
+const pages = new Map<Lang, Document>();
+function prepare(to: Lang): Document {
+  let d = pages.get(to);
+  if (!d) {
+    d = new DOMParser().parseFromString(render(page(), to), 'text/html');
+    pages.set(to, d);
+  }
+  return d;
+}
+
 /** Turns every word on the page over, in place: the train keeps rolling, the form keeps its entries. */
 export function turn(to: Lang, push: boolean): void {
   board?.finish();
   hold(1100);
   const h = document.documentElement;
-  const next = new DOMParser().parseFromString(render(page(), to), 'text/html');
+  const next = prepare(to);
   const focus = document.activeElement;
   board = new Board();
   // pictures that have not been fetched yet must keep pointing at the same file from the new address
@@ -59,11 +71,15 @@ export function turn(to: Lang, push: boolean): void {
     if (!i.complete || !i.naturalWidth)
       i.src = new URL(i.getAttribute('src') ?? '', document.baseURI).href;
   });
+  $$<HTMLSourceElement>('source').forEach(
+    (s) => (s.srcset = new URL(s.srcset, document.baseURI).href),
+  );
   const root = new URL(h.dataset.root ?? './', document.baseURI).href;
   $('link[rel=icon]').setAttribute('href', `${root}icon.svg`);
+  if (push) keep();
   if (push)
     history.pushState(
-      { lang: to },
+      fresh(),
       '',
       `${root}${to === 'ru' ? 'ru/' : ''}${PATHS[page()]}${location.search}${location.hash}`,
     );
@@ -95,13 +111,17 @@ export function languages(): void {
   // a lost page has no address in the other language to stay on: there the link is just a link
   if (page() === 'missing') return;
   const warm = (): void => void letters();
+  const near = (): void => {
+    warm();
+    prepare(lang === 'ru' ? 'en' : 'ru');
+  };
   const links = $$<HTMLAnchorElement>('[data-lang]');
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 900)))(() =>
     setTimeout(warm, 1200),
   );
   links.forEach((a) => {
-    a.addEventListener('pointerenter', warm);
-    a.addEventListener('focus', warm);
+    a.addEventListener('pointerenter', near);
+    a.addEventListener('focus', near);
     a.addEventListener('click', (e) => {
       const to: Lang = a.dataset.lang === 'ru' ? 'ru' : 'en';
       save('lang', to);

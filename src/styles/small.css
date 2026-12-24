@@ -4,6 +4,11 @@
     --ledge: calc(74px + env(safe-area-inset-bottom));
     --edge: 16px;
   }
+  /* as high as the window gets when the address bar has gone; the sill covers the difference */
+  .scene {
+    inset: 0 0 auto;
+    height: calc(100lvh - var(--ledge));
+  }
   .brand {
     height: 50px;
     font-size: 23px;
@@ -42,7 +47,7 @@
   .clock time {
     font-size: 22px;
   }
-  .clock span {
+  .clock > span {
     display: none;
   }
   .line {
@@ -61,15 +66,15 @@
   /* the dots are drawn small and touched large; their names stay for those who listen */
   .line a {
     padding: 0;
-    height: 28px;
-    margin-top: -7px;
+    height: 44px;
+    margin-top: -21px;
     overflow: hidden;
     font-size: 14px;
     color: transparent;
   }
   .line a::before {
     left: calc(50% - 6px);
-    top: 8px;
+    top: 22px;
     width: 12px;
     height: 12px;
     border-width: 2.5px;
@@ -84,6 +89,7 @@
       var(--signal);
   }
   .ticket {
+    --hole-y: 50%;
     width: auto;
     margin-top: 9px;
   }
@@ -99,11 +105,14 @@
   .nights .long {
     display: none;
   }
-  .nights .short {
+  .nights .short,
+  .booked .ticket [data-ticket-kind] {
     display: inline;
   }
-  .ticket-hole {
-    top: 10px;
+  .ticket-row {
+    gap: 8px;
+    padding-right: 36px;
+    font-size: 16.5px;
   }
   .ledge-short {
     --ledge: calc(68px + env(safe-area-inset-bottom));
@@ -145,7 +154,7 @@
     height: 130lvh;
   }
   .stop-5 {
-    height: 175lvh;
+    height: 205lvh;
   }
   .js .night .slip:not(.strip) {
     left: 16px;
@@ -182,13 +191,13 @@
   }
   .card,
   .sign {
-    padding: 24px 24px 18px;
+    padding: 24px 24px 26px;
     gap: 10px;
   }
   .strip {
     grid-template-columns: 1fr;
     gap: 12px;
-    padding: 18px 16px 16px;
+    padding: 18px 16px 28px;
   }
   .strip-text {
     grid-row: auto;
@@ -314,7 +323,7 @@
     padding: 26px 16px 44px;
   }
   .foot {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 40px 16px 34px;
   }
   .desk {
@@ -359,11 +368,6 @@
   .ticket b {
     font-size: 18.5px;
     padding-right: 24px;
-  }
-  .ticket-hole {
-    right: 11px;
-    width: 16px;
-    height: 16px;
   }
   .kind-card b {
     font-size: 16px;

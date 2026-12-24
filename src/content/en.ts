@@ -29,8 +29,17 @@ export const en: Copy = {
   },
   langSwitch: { label: 'По-русски', short: 'Рус' },
   sound: { on: 'Sound on', off: 'Sound off' },
-  lamp: { label: 'Reading lamp', on: 'Lamp on: your compartment', off: 'Lamp off: the night' },
+  lamp: {
+    label: 'Reading lamp',
+    on: 'Lamp out: see the night',
+    off: 'Lamp on: see your berth',
+  },
   wipe: 'WIPE',
+  advice: {
+    hand: 'Wipe the glass by hand',
+    thumb: 'Rub the glass sideways',
+    lamp: 'Switch on the lamp',
+  },
   night: 'The night, stop by stop',
   stops: [
     ['21:04', 'Zürich'],
@@ -41,6 +50,15 @@ export const en: Copy = {
     ['07:12', 'Trieste'],
   ],
   ticket: { cta: 'Book a berth', from: 'from €49' },
+  mine: {
+    cta: 'Your ticket',
+    show: 'Show my ticket',
+    yours: 'yours',
+    night: 'Your night: {day}.',
+    window: 'This one is yours',
+    lamp: 'The lamp in it is already on. Carriage 5, compartment 7.',
+    morning: 'Good morning, {name}. That’s the Adriatic.',
+  },
   hero: {
     vh: 'Couchette, a night train.',
     a: 'Zürich',
@@ -233,6 +251,7 @@ export const en: Copy = {
       valid: 'Demo ticket. Not valid for travel.',
       change: 'Change it',
       again: 'Start over',
+      home: 'Back to the train',
       wagon: 'Carriage 5, compartment 7',
     },
     nojs: 'Booking needs JavaScript. Without it, write to nachtzug@couchette.example with the night, the kind of place and how many you are.',

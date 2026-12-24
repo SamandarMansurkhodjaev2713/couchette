@@ -88,7 +88,7 @@ void main(){
  for(int i=0;i<4;i++){vec3 q=vec3(vX,vH,-vZ)-uLampP[i].xyz;float qq=dot(q,q);col+=a*uLampC[i]*(2.6/(3.+qq))*mix(1.,.25+1.5*max(0.,dot(N,-q)/sqrt(qq+.01)),near);}
  col=mix(col,hz,1.-exp(-vZ/mix(620.,500.,uDay)));
  col+=l*house*vec3(1.,.63,.33)*2.4*(.55+.9*vK.w)*(1.-uDay)*step(.12,vK.w*uTown);
- o=vec4(col,1.)*c.a;}
+ o=vec4(ok(col),1.)*c.a;}
 `;
 
 /** Pictures standing at real distances. Only x ever changes, so one back-to-front order is enough. */

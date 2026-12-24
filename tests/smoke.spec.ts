@@ -36,6 +36,25 @@ for (const lang of ['', 'ru/'])
       expect(errors).toEqual([]);
     });
 
+const flat = async (page: Page): Promise<boolean> =>
+  page.evaluate(() => document.documentElement.classList.contains('flat'));
+/** Waits until the whole night is built; false where a machine has no graphics card and shows stills. */
+async function built(page: Page): Promise<boolean> {
+  test.setTimeout(150_000);
+  const ready = await page
+    .waitForFunction(() => /whole|flat/.test(document.documentElement.className), null, {
+      timeout: 90_000,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  // a rented machine draws with its processor and may never get there; on a real computer that is a fault
+  if (process.platform === 'darwin') expect(ready).toBe(true);
+  test.skip(!ready, 'needs a graphics card');
+  return !(await flat(page));
+}
+
 test('mouse: from the first screen to a printed ticket', async ({ page }) => {
   const errors = listen(page);
   await page.goto('./');
@@ -145,7 +164,8 @@ test('the board turns to the other language in place and back again', async ({ p
 
 test('an impatient visitor gets the finished picture at once', async ({ page }) => {
   await page.goto('./');
-  await expect(page.locator('html')).toHaveClass(/live/, { timeout: 30_000 });
+  await expect(page.locator('html')).toHaveClass(/live|flat/, { timeout: 30_000 });
+  test.skip(await flat(page), 'needs a graphics card');
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('html')).not.toHaveClass(/arriving/);
   await page.reload();
@@ -218,7 +238,7 @@ test('a lost graphics card gives still frames and then a new scene', async ({
   const errors = listen(page);
   await page.goto('./');
   const html = page.locator('html');
-  await expect(html).toHaveClass(/whole/, { timeout: 30_000 });
+  test.skip(!(await built(page)), 'needs a graphics card');
   await page.evaluate(() =>
     document
       .querySelector<HTMLCanvasElement>('[data-stage]')
@@ -313,4 +333,200 @@ test('nothing sticks out sideways at any size', async ({ page, isMobile }) => {
       expect(extra, `${width}x${height} /${path}`).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test('a far stop is reached behind the curtain and never by flying there', async ({ page }) => {
+  const errors = listen(page);
+  await page.goto('./');
+  await built(page);
+  await page.evaluate(() => {
+    const seen: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    const look = (): void => {
+      if (seen.at(-1) !== scrollY) seen.push(scrollY);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.locator('[data-goto]').nth(4).click();
+  await expect(page.locator('html')).toHaveAttribute('data-stop', '4');
+  await expect(page.locator('.sign')).not.toHaveClass(/away/);
+  // two places and nothing between them
+  const places = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(places.length).toBeLessThanOrEqual(2);
+  expect(errors).toEqual([]);
+});
+
+test('a hand on the wheel takes a started journey back', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'there is no wheel on a phone');
+  await page.goto('./');
+  const html = page.locator('html');
+  test.skip(!(await built(page)), 'needs a graphics card');
+  await page.locator('[data-goto]').nth(5).click();
+  await page.mouse.wheel(0, 40);
+  await expect(html).not.toHaveClass(/travels/);
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(200);
+  await expect(page.locator('.plate')).not.toHaveClass(/away/);
+});
+
+for (const lang of ['', 'ru/'])
+  test(`Back returns to the same place on every page, ${lang || 'en/'}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const y = (): Promise<number> => page.evaluate(() => Math.round(scrollY));
+    for (const path of ['', 'compartments/', 'route/', 'dining/']) {
+      await page.goto(`./${lang}${path}${lang ? '' : '?lang=en'}`);
+      // a stop that was visited stays in the address long after somebody has scrolled away from it
+      if (!path) await page.locator('[data-goto]').nth(1).click();
+      if (!path) await expect(page.locator('html')).toHaveAttribute('data-stop', '1');
+      for (const share of path ? [0.6] : [0, 0.83]) {
+        await page.evaluate(
+          (f) =>
+            scrollTo({
+              top: (document.documentElement.scrollHeight - innerHeight) * f,
+              behavior: 'instant',
+            }),
+          share,
+        );
+        await page.waitForTimeout(300);
+        const left = await y();
+        await page.evaluate(() => document.querySelector<HTMLElement>('[data-ticket]')?.click());
+        await expect(page).toHaveURL(/booking/);
+        await page.goBack();
+        await expect(page).not.toHaveURL(/booking/);
+        await expect.poll(y).toBe(left);
+        await page.waitForTimeout(500);
+        expect(await y()).toBe(left);
+      }
+    }
+  });
+
+test('whoever is faster than the scene sees the picture of every stop', async ({ page }) => {
+  // the models never come
+  await page.route(/\/models\//, () => undefined);
+  await page.goto('./');
+  const img = page.locator('.still:not(.still-first) img');
+  for (const [i, name] of [
+    [1, /berth/],
+    [3, /pass/],
+    [5, /sea/],
+  ] as const) {
+    await goto(page, i);
+    await expect(img).toHaveAttribute('src', name);
+    await expect(img).toBeVisible();
+  }
+  // and after ten seconds nobody waits any more
+  await expect(page.locator('html')).toHaveClass(/flat/, { timeout: 15_000 });
+  await expect(page.locator('.arrive')).not.toHaveClass(/away/);
+});
+
+test('a plate on the window says what a hand can do, once', async ({ page }) => {
+  const errors = listen(page);
+  await page.goto('./');
+  test.skip(!(await built(page)), 'needs a graphics card');
+  const plate = page.locator('[data-advice]');
+  await expect(plate).toBeHidden();
+  await goto(page, 1);
+  await expect(plate).toBeVisible();
+  await plate.click();
+  await expect(plate).toContainText('lamp');
+  await plate.click();
+  await expect(plate).toBeHidden();
+  await expect(page.locator('[data-lamp]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await built(page);
+  await goto(page, 1);
+  await page.waitForTimeout(900);
+  await expect(plate).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a lit window across the track is a choice', async ({ page }) => {
+  await page.goto('./');
+  test.skip(!(await built(page)), 'needs a graphics card');
+  await goto(page, 2);
+  await expect(page.locator('.strip')).not.toHaveClass(/away/);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  // the left window belongs to the seats, wherever the other train has stopped
+  await expect(async () => {
+    await page.mouse.click(width * (width > height ? 0.16 : 0.04), height * 0.4);
+    await expect(page.locator('[name=pick][value=seat]')).toBeChecked({ timeout: 300 });
+  }).toPass({ timeout: 8000 });
+});
+
+test('the page behind the open timetable stands still', async ({ page, isMobile }) => {
+  await page.goto('./');
+  await goto(page, 2);
+  const at = await page.evaluate(() => scrollY);
+  await page.locator('[data-menu]').click();
+  await expect(page.locator('dialog.fold')).toHaveClass(/flat-out/);
+  if (!isMobile) await page.mouse.wheel(0, 600);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.fold')).not.toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+});
+
+test('sound is silent until asked, and is remembered', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone the switch is inside the timetable');
+  await page.goto('./');
+  const button = page.locator('.top [data-sound]');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('./route/');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await page.reload();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a bought berth is remembered on every page, in both languages, until it is given back', async ({
+  page,
+}) => {
+  await page.goto('./booking/');
+  await pay(page);
+  await expect(page.locator('[data-done]')).toBeVisible({ timeout: 10_000 });
+  await page.goto('./');
+  const card = page.locator('[data-berth]');
+  await expect(card).toContainText('Anna Keller');
+  await expect(page.locator('[data-ticket-name]')).toHaveText('Your ticket');
+  await expect(page.locator('.arrive h2')).toContainText('Anna');
+  await page.reload();
+  await expect(card).toContainText('Carriage 5');
+  await page.goto('./ru/');
+  await expect(card).toContainText('Вагон 5');
+  await expect(page.locator('[data-ticket-name]')).toHaveText('Ваш билет');
+  // the counter shows the ticket and does not sell it a second time
+  await page.locator('[data-ticket]').click();
+  await expect(page.locator('[data-printed]')).toContainText('Anna Keller');
+  await expect(page.locator('[data-form]')).toBeHidden();
+  await page.locator('[data-again]').click();
+  await expect(page.locator('[data-form]')).toBeVisible();
+  await page.goto('./');
+  await expect(card).toBeHidden();
+});
+
+test('a wrong address deep inside the Russian pages answers in Russian and leads back', async ({
+  page,
+}) => {
+  const answer = await page.goto('./ru/no/such/halt');
+  expect(answer?.status()).toBe(404);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('.lost h1')).toBeVisible();
+  await page.locator('.lost .punch').click();
+  await expect(page).toHaveURL(/\/ru\/$/);
+  await expect(page.locator('.stop')).toHaveCount(6);
+});
+
+test('turning the screen over keeps the minute of the night', async ({ page }) => {
+  await page.goto('./');
+  await goto(page, 3);
+  await expect(page.locator('html')).toHaveAttribute('data-stop', '3');
+  const { width, height } = page.viewportSize() ?? { width: 390, height: 664 };
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(700);
+  await expect(page.locator('html')).toHaveAttribute('data-stop', '3');
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(700);
+  await expect(page.locator('html')).toHaveAttribute('data-stop', '3');
+  await expect(page.locator('[data-stage]')).toHaveCount(1);
 });
