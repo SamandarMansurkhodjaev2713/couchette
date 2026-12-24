@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
+import { normals } from './normals';
 import { random } from './passing';
 import type { Path, Spot } from './path';
 import type { Job } from './slices';
@@ -126,7 +127,7 @@ class Blocks {
     g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
     g.setAttribute('aEdge', new BufferAttribute(new Float32Array(this.edge), 4));
     g.setAttribute('aOwn', new BufferAttribute(new Float32Array(this.own), 1));
-    g.computeVertexNormals();
+    normals(g);
     return g;
   }
 }
@@ -276,7 +277,7 @@ export function* drifts(site: Site): Job<BufferGeometry> {
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('aShade', new BufferAttribute(new Float32Array(shade), 1));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 

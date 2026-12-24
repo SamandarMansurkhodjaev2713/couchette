@@ -27,6 +27,7 @@ import {
   type Material,
   type Texture,
 } from 'three';
+import { normals } from './normals';
 import { NOISE } from './glsl';
 import { grain } from './grain';
 import { random } from './passing';
@@ -175,7 +176,9 @@ export class Pass {
     solid(new Mesh(ribbon(deck, -2.3, 2.3, -0.42, 0, 2), cap));
     solid(new Mesh(yield* drifts(site), cap));
     yield;
-    this.scene.add(track([new Path(pts.slice(0, steps + 30))], DECK, this.u, undefined, true));
+    this.scene.add(
+      yield* track([new Path(pts.slice(0, steps + 30))], DECK, this.u, undefined, true),
+    );
 
     const n = noiseField(33);
     const dir = [Math.cos(a0), -Math.sin(a0)] as const;
@@ -292,7 +295,7 @@ export class Pass {
               (n(rp.getX(i) * 0.6 + 3, rp.getZ(i) * 0.4) + 1) *
               (Math.abs(rp.getX(i)) > 6 || rp.getZ(i) < -6 ? 0.35 : 1),
         );
-    roof.geometry.computeVertexNormals();
+    normals(roof.geometry);
     roof.geometry.setAttribute('aShade', new BufferAttribute(new Float32Array(rp.count), 1));
     stand(roof, 5.6).position.y = 8.9;
     this.scene.add(roof);
@@ -509,7 +512,7 @@ vec2 g=v*vec2(120.,75.),i=floor(g),f=fract(g)-.5;float r=h21(i);c+=step(.972,r)*
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-    g.computeVertexNormals();
+    normals(g);
     const nor = g.getAttribute('normal') as BufferAttribute;
     const v = new Vector3();
     for (const [i, [x, y, z]] of round) {

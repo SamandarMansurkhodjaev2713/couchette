@@ -26,6 +26,7 @@ import {
   type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { normals } from './normals';
 import { NOISE } from './glsl';
 import { random } from './passing';
 import { lettering, Path } from './path';
@@ -234,18 +235,18 @@ export function ribbon(
   g.setAttribute('position', new BufferAttribute(v, 3));
   g.setAttribute('aWhen', new BufferAttribute(w4, 2));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 
 /** Ballast, two rails and sleepers for any line. */
-export function track(
+export function* track(
   paths: Path[],
   y: number,
   shared: Record<string, IUniform>,
   when?: (p: Path, s: number) => number,
   walled = false,
-): Group {
+): Job<Group> {
   const g = new Group();
   const bed = new MeshLambertMaterial({ color: '#0d1213' });
   const steel = new MeshLambertMaterial({ color: '#b4c6c8' });
@@ -298,6 +299,7 @@ export function track(
   [bed, steel, wood].forEach(lit);
   let count = 0;
   for (const p of paths) {
+    yield;
     const at = when && ((s: number): number => when(p, s));
     // on a bridge the stone walls hold the ballast, elsewhere it falls away on both sides
     const b = new Mesh(
@@ -308,8 +310,10 @@ export function track(
     );
     b.receiveShadow = true;
     g.add(b);
-    for (const s of [-1, 1])
+    for (const s of [-1, 1]) {
+      yield;
       g.add(new Mesh(ribbon(p, s * 0.79 - 0.05, s * 0.79 + 0.05, y, 0.15, 3, at), steel));
+    }
     count += Math.floor(p.length / 1.2);
   }
   const tie = new BoxGeometry(0.27, 0.12, 2.6);
@@ -319,6 +323,7 @@ export function track(
   let i = 0;
   for (const p of paths)
     for (let k = 0; k < Math.floor(p.length / 1.2); k++) {
+      if (k % 128 === 0) yield;
       const q = p.at(k * 1.2);
       late[i * 2] = when?.(p, k * 1.2) ?? -1;
       ties.setMatrixAt(i++, m.makeRotationY(q.a).setPosition(q.x, y - 0.2, q.z));
@@ -402,7 +407,7 @@ function hut(windows: boolean): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(c), 3));
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
 
@@ -553,13 +558,15 @@ export class Valley {
     const nz = Math.round((ex[1] * 2) / cell);
     // distance to the nearest rail, by a two-pass sweep over the grid
     const D = new Float32Array((nx + 1) * (nz + 1)).fill(1e4);
-    for (const p of all)
+    for (const p of all) {
+      yield;
       for (let s = 0; s < p.length; s += 4) {
         const q = p.at(s);
         const i = Math.round((q.x + ex[0]) / cell);
         const j = Math.round((q.z + ex[1]) / cell);
         if (i >= 0 && i <= nx && j >= 0 && j <= nz) D[j * (nx + 1) + i] = 0;
       }
+    }
     const relax = (i: number, j: number, di: number, dj: number, w: number): void => {
       const a = i + di;
       const b = j + dj;
@@ -614,7 +621,7 @@ export class Valley {
     const pen = this.pen();
     this.from = Math.max(0, pen(this.lines[0] as Path, this.s)) + 0.012;
     yield;
-    this.scene.add(ground, track(all, 1.6, this.u, pen));
+    this.scene.add(ground, yield* track(all, 1.6, this.u, pen));
     yield;
 
     const r = random(tall ? 71 : 41);

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { normals } from './normals';
 import { random } from './passing';
 
 /**
@@ -80,6 +81,6 @@ export function spruce(whorls: number, seed: number, segs = 3, bushy = 1): Buffe
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
   g.setIndex(idx);
-  g.computeVertexNormals();
+  normals(g);
   return g;
 }
