@@ -261,6 +261,42 @@ test('the other language keeps the place, the way back and the sign over the doo
   expect(errors).toEqual([]);
 });
 
+test('the first picture moves from the first second, and the sign does not blink', async ({
+  page,
+}) => {
+  // nothing but the page itself: the scene never comes
+  await page.route(/\/models\//, () => undefined);
+  await page.goto('./');
+  const look = (): Promise<{ lean: number; snow: number; blinks: string[]; figures: string[] }> =>
+    page.evaluate(() => {
+      const at = (s: string): DOMMatrix =>
+        new DOMMatrix(getComputedStyle(document.querySelector(s) as Element).transform);
+      return {
+        lean: at('.still-first img').a,
+        snow: at('.flurry i').f,
+        blinks: [...document.querySelectorAll('.colon')]
+          .filter((e) => e.getAnimations().length)
+          .map((e) => (e.closest('h1') ? 'sign' : 'clock')),
+        figures: [...document.querySelectorAll('h1 .tick, .clock .tick')].map(
+          (e) => getComputedStyle(e, '::before').color,
+        ),
+      };
+    });
+  const first = await look();
+  await page.waitForTimeout(400);
+  const then = await look();
+  const waiting = await page.evaluate(() =>
+    document.documentElement.classList.contains('arriving'),
+  );
+  test.skip(!waiting, 'without a graphics card there is nothing to wait for');
+  expect(first.lean - then.lean).toBeGreaterThan(0.002);
+  expect(then.snow).not.toBeCloseTo(first.snow, 0);
+  expect(then.blinks).toEqual(['clock']);
+  // the minute before departure is written on both, and can be read on both
+  expect(then.figures.length).toBeGreaterThan(1);
+  for (const colour of then.figures) expect(colour).toMatch(/^rgb\(/);
+});
+
 test('an impatient visitor gets the finished picture at once', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('html')).toHaveClass(/live|flat/, { timeout: 30_000 });

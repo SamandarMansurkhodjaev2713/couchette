@@ -71,15 +71,15 @@ const footer = (c: Ctx): string =>
   `<div class="${c.page === 'home' ? 'tail' : ''}"><footer class="foot"><p class="foot-line">${c.t.foot.line}</p><table><caption>${c.t.foot.week}</caption><tbody>${c.t.foot.rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody></table><p class="foot-demo"><a href="mailto:${c.t.foot.mail}">${c.t.foot.mail}</a><br>${c.t.foot.demo}</p></footer></div>`;
 
 /** Snow in front of the first picture. It falls from the first paint on, whatever the page is still busy with. */
-const FLURRY = `<div class="flurry">${[...Array(26).keys()]
+const FLURRY = `<div class="flurry">${[...Array(44).keys()]
   .map((i) => {
     const r = (n: number): number => {
       const x = Math.sin((i + 1) * n) * 43758.5453;
       return x - Math.floor(x);
     };
     // near flakes are large, soft and fast; most are far away
-    const near = r(12.9898) ** 3;
-    const [size, time] = [2.4 + near * 8, 8.4 - near * 5.4];
+    const near = r(12.9898) ** 1.9;
+    const [size, time] = [2.6 + near * 9, 7.6 - near * 5];
     return `<i style="--x:${(r(78.233) * 122).toFixed(1)}%;--s:${size.toFixed(1)}px;--d:${time.toFixed(1)}s;--r:-${(r(37.719) * time).toFixed(1)}s;--o:${(0.85 - near * 0.4).toFixed(2)}"></i>`;
   })
   .join('')}</div>`;
@@ -189,7 +189,7 @@ ${
   page === 'home'
     ? `var been=0;try{been=w.sessionStorage.getItem('couchette:intro')}catch(e){}
 var fresh=!been&&!w.location.hash&&!(w.history.state&&w.history.state.id)&&!w.matchMedia('(prefers-reduced-motion: reduce)').matches&&!!w.WebGL2RenderingContext;
-if(fresh)h.classList.add('arriving');
+if(fresh)h.classList.add('arriving','drifts');
 var l=d.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=h.dataset.root+'stills/'+(fresh?'first':'valley')+(w.innerWidth/w.innerHeight<=.8?'-tall':'')+'.webp';d.head.appendChild(l);`
     : ''
 }})(document,window)`;

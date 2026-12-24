@@ -73,11 +73,15 @@ html:not(.js) .scene {
   position: relative;
   display: inline-block;
 }
+.arriving .tick {
+  color: transparent;
+}
 .arriving .tick::before {
   content: attr(data-was);
   position: absolute;
   inset: 0;
-  background: var(--enamel);
+  color: var(--ink);
+  text-align: right;
 }
 .tick::after {
   content: attr(data-was);
@@ -88,12 +92,14 @@ html:not(.js) .scene {
   transform-origin: 50% 50%;
   visibility: hidden;
 }
-.clock .tick::before,
 .clock .tick::after {
   background: var(--lacquer);
 }
-/* until then every second is counted */
-.arriving .colon {
+.arriving .clock .tick::before {
+  color: var(--enamel);
+}
+/* until then the clock on the sill counts the seconds; the sign is enamel and does not blink */
+.arriving .clock .colon {
   animation: colon 1s steps(1) infinite;
 }
 @keyframes colon {

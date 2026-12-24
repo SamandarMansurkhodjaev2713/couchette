@@ -205,19 +205,22 @@ h2:focus-visible {
 .arriving .still-first {
   display: block;
 }
-/* the picture itself comes to rest while the scene is on its way, and ends where the scene begins */
-.arriving .still-first img {
+/* one slow step back from the pane, begun by the still and finished by the scene: whenever the train
+   arrives, the picture has been moving since the first paint and does not jump */
+.drifts .still-first img,
+.drifts .scene canvas {
   transform-origin: 20% 34%;
-  animation: settle 2.6s cubic-bezier(0.16, 0.7, 0.3, 1) both;
+  animation: drift 7s cubic-bezier(0.25, 0.42, 0.5, 1) both;
 }
 @media (max-aspect-ratio: 4/5) {
-  .arriving .still-first img {
+  .drifts .still-first img,
+  .drifts .scene canvas {
     transform-origin: 50% 42%;
   }
 }
-@keyframes settle {
+@keyframes drift {
   from {
-    transform: scale(1.07);
+    transform: scale(1.09);
   }
 }
 .live .still {

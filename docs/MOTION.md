@@ -28,7 +28,7 @@ The land does not sway. The carriage does, so the outside camera is the inside c
 
 Any key, touch or turn of the wheel ends it: what is left goes by with a time constant of 0.05 s, without a cut. A second visit starts in the valley.
 
-Until the scene is built a first visit sees the same picture as an image. Twenty-six flakes fall across it from the first paint, moved by the compositor alone, and the colon of the clock goes on and off once a second. The image itself starts 7 % closer and comes to rest within `2.6 s`, most of it in the first half second, so it stands exactly where the scene takes over. They fade in `1.1 s` while the train pulls out.
+Until the scene is built a first visit sees the same picture as an image. Forty-four flakes fall across it from the first paint, moved by the compositor alone, and fade in `1.1 s` while the train pulls out. The colon of the clock on the sill goes on and off once a second; the sign does not. The picture starts 9 % closer and steps back for `7 s`. The canvas carries the same movement from the same moment, so the scene may come early or late and nothing jumps.
 
 At rest the valley goes on living: the train crosses it at the speed its curves allow, and wood smoke climbs from the chimneys, 52 to 86 m of it, straight up for the first ten and then leaning east-south-east like all the rest. The air is the same over the whole valley, so no plume may lean its own way.
 

@@ -100,7 +100,8 @@ function still(i: number): void {
     .catch(() => undefined)
     .then(() => {
       if (shows !== i) return;
-      document.documentElement.classList.remove('arriving');
+      // the scene is out of sight now, so its slow step back can end without being seen
+      document.documentElement.classList.remove('arriving', 'drifts');
       $<HTMLSourceElement>('.still source').srcset = next.src;
       $<HTMLImageElement>('.still img').src = next.src;
       if (i < STILLS.length - 1) frame(i + 1);
@@ -555,6 +556,11 @@ export function night(): void {
     if (e.code === 'KeyW') sleeve();
   });
   addEventListener('wheel', hurry, { passive: true });
+  canvas.addEventListener(
+    'animationend',
+    () => document.documentElement.classList.remove('drifts'),
+    { once: true },
+  );
 
   const giveUp = (): void => {
     document.documentElement.classList.add('flat');
@@ -570,6 +576,8 @@ export function night(): void {
     stage = null;
     land();
     gliding = false;
+    // a new pane would begin the first slow step back all over again
+    document.documentElement.classList.remove('drifts');
     const next = canvas.cloneNode() as HTMLCanvasElement;
     canvas.replaceWith(next);
     canvas = next;
