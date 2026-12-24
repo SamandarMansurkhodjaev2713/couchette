@@ -58,26 +58,28 @@ interface Pose {
 // Three ways of lying at the same window: propped on the pillow, flat on it, turned towards the light.
 // On a phone the pane is as wide as the screen in all of them.
 const WIDE: Record<1 | 2 | 4, Pose> = {
-  1: { p: [-0.16, 1.79, 0.9], a: [0.03, -0.055, 0], h: 88 },
+  1: { p: [-0.16, 1.73, 0.9], a: [0.03, -0.012, 0], h: 88 },
   2: { p: [0, 1.87, 0.86], a: [0, -0.2, 0.02], h: 88 },
   4: { p: [-0.06, 1.82, 0.72], a: [0.1, -0.1, -0.07], h: 90 },
 };
 const TALL: Record<1 | 2 | 4, Pose> = {
-  1: { p: [0.0, 1.73, 0.68], a: [0.0, -0.13, 0], h: 50 },
+  // low on the pillow: the village stands in the middle of the pane, over it nothing but night
+  1: { p: [0.0, 1.54, 0.68], a: [0.0, 0.13, 0], h: 50 },
   2: { p: [0.01, 1.72, 0.8], a: [0, -0.13, 0.03], h: 50 },
   4: { p: [-0.01, 1.73, 0.58], a: [0.09, -0.12, -0.05], h: 50 },
 };
 const LAMP_GAP = 34;
 /** Metres from the pane when it fills the screen. */
 const CLOSE = 0.5;
+/** Seconds that the train between the valley and the compartment needs to go by. */
+const PASSING = 0.75;
 /** From here on the pane is dry and as wide as the screen, so it need not be drawn at all. */
 const SEA = 4.965;
 /** The stretches of the night where one picture is already gone and the next is not there yet. */
 const CUTS: [number, number][] = [
   [2.4, 2.6],
-  [3.4, 3.62],
+  [3.4, 3.68],
 ];
-const SUN = new Vector3(0.34, 0.055, -1).multiplyScalar(500);
 
 const hash = (n: number): number => {
   const x = Math.sin(n * 127.1) * 43758.5453;
@@ -286,7 +288,11 @@ export class Stage {
       if (o instanceof DirectionalLight && o.castShadow) lights.push(o);
       else if (o instanceof Mesh && o.visible) things.push(o);
     });
-    for (const l of lights) l.shadow.needsUpdate = false;
+    for (const l of lights) {
+      l.shadow.needsUpdate = false;
+      // the map has to exist on the card before the first thing under this light is drawn
+      if (l.shadow.map instanceof WebGLRenderTarget) this.r.initRenderTarget(l.shadow.map);
+    }
     for (const o of things) o.visible = false;
     for (const o of things) {
       await this.breath();
@@ -318,8 +324,10 @@ export class Stage {
 
   /** Everything on this side of the mountain is there. */
   private inside = false;
-  /** 0..1, the train that hides the change when the compartment comes late */
+  /** 0 in the valley, 1 in the compartment; between them a train goes by and hides the change */
   private door = 0;
+  /** the valley had to wait for the compartment and eases back into step with the scroll */
+  private held = false;
   private dive = 0;
   /** 0..1, the mist that waits for the mountain */
   private open = 0;
@@ -371,7 +379,7 @@ export class Stage {
 
   scene(): 'valley' | 'berth' | 'pass' | 'sea' {
     const u = this.u;
-    if (u < 0.5 || this.door < 0.5) return 'valley';
+    if (this.door < 0.5) return 'valley';
     if (u < 2.5 || (u < 3.5 && !this.pass)) return 'berth';
     if (u < 3.5) return 'pass';
     return u < SEA ? 'berth' : 'sea';
@@ -406,15 +414,16 @@ export class Stage {
     p.uCover.value = 0;
     p.uDayP.value = 0;
     this.lampNow += ((this.lamp ? 1 : 0) - this.lampNow) * (1 - Math.exp(-dt / 0.09));
-    // Scrolled ahead of the download: the valley stays, and the change comes under its own train later.
-    const late = this.door < 1 && u > 0.2;
-    if (this.inside && (still || this.lonely)) this.door = 1;
-    else if (this.inside) this.door = u < 0.2 ? 1 : Math.min(1, this.door + dt / 0.95);
-    if (u < 1 || late) {
-      p.uCover.value = late ? this.door : clamp((f - 0.2) / 0.6);
-      p.uRun.value = still ? 0 : (p.uRun.value + dt * 7.5) % 1000;
-    }
+    // Between the valley and the compartment a train goes by. The scroll only calls it: it crosses on its
+    // own clock, so it can never be left standing there. Ahead of the download the valley simply stays.
+    if (!this.inside) this.held = u > 0.2;
+    else if (still || this.lonely) this.door = this.lonely || u >= 0.5 ? 1 : 0;
+    else this.door = clamp(this.door + (u > (this.door > 0.5 ? 0.38 : 0.42) ? dt : -dt) / PASSING);
+    p.uCover.value = this.door;
+    p.uRun.value = (p.uRun.value + dt * 9) % 1000;
     if (where === 'valley') {
+      // the word is on the pane before anybody comes in
+      if (this.inside) this.fog.say(this.word);
       if (this.introT < 1 && this.moving) {
         // an impatient hand gets the finished picture in a fifth of a second, without a cut
         this.introT = this.hurry
@@ -426,8 +435,9 @@ export class Stage {
         }
       }
       const wait = this.introT < 1 && !this.moving;
-      const dive = Math.min(step3(0, 0.52, u), this.inside ? 1 : 0.22);
-      this.dive = this.inside && !late ? dive : lerp(this.dive, dive, 1 - Math.exp(-dt / 0.3));
+      const dive = Math.min(step3(tall ? 0.14 : 0, 0.52, u), this.inside ? 1 : 0.22);
+      this.dive = this.held ? lerp(this.dive, dive, 1 - Math.exp(-dt / 0.3)) : dive;
+      if (this.inside && Math.abs(this.dive - dive) < 0.01) this.held = false;
       this.valley.update(wait ? 0 : dt, step3(0.1, 1, this.introT), this.dive, still || wait);
       p.uExp.value = 1.75;
       p.uBloom.value = 0.075;
@@ -453,8 +463,23 @@ export class Stage {
   }
 
   private toMain(scene: Scene, cam: PerspectiveCamera): void {
-    this.r.setRenderTarget(this.main);
+    // behind the passing train only the strip that can still be seen is drawn
+    const cover = this.post.u.uCover.value;
+    const x = lerp(2.72, -2.72, cover);
+    const [a, b] = cover <= 0 || cover >= 1 ? [-1, 1] : x > 0 ? [-1, x - 0.98] : [x + 0.98, 1];
+    if (b <= a) return;
+    const { main } = this;
+    main.scissorTest = b - a < 2;
+    if (main.scissorTest)
+      main.scissor.set(
+        Math.max(0, Math.floor(((a + 1) / 2) * main.width)),
+        0,
+        Math.ceil(((Math.min(1, b) - a) / 2) * main.width),
+        main.height,
+      );
+    this.r.setRenderTarget(main);
     this.r.render(scene, cam);
+    main.scissorTest = false;
   }
 
   private travel(dt: number, v: number): void {
@@ -487,7 +512,8 @@ export class Stage {
     L.uDist.value = this.dist;
     L.uTime.value = still ? 3 : this.time;
     L.uBlur.value = Math.max(0.004, this.speed / 170);
-    L.uDay.value = day ? lerp(0.35, 1, step3(3.7, 4.2, u)) : 0;
+    L.uDay.value = day ? lerp(0.42, 1, step3(3.6, 4.7, u)) : 0;
+    this.rise(u);
     L.uCoast.value = day;
     L.uLake.value = day ? 0 : 1;
     L.uTown.value = this.lonely ? 0 : 1;
@@ -496,7 +522,7 @@ export class Stage {
     L.uSnow.value = day ? 0 : 0.8;
     L.uWire.value = day ? 0 : 1 - step3(1.3, 1.6, u);
     // the mountain behind us
-    const tun = day ? 1 - step3(3.62, 3.76, u) : 0;
+    const tun = day ? 1 - step3(3.58, 3.68, u) : 0;
     L.uTun.value = tun;
     this.closed = tun;
 
@@ -557,7 +583,7 @@ export class Stage {
             ? n % 6 === 0
               ? 1.4
               : 0
-            : hash(Math.floor(n / 5) + 3) < 0.55
+            : hash(Math.floor(n / 5) + 3) < 0.8
               ? 1
               : 0;
         const edge = 1 - step3(LAMP_GAP * 1.2, LAMP_GAP * 1.9, Math.abs(x));
@@ -625,8 +651,9 @@ export class Stage {
     g.uDry.value = u > 4 ? step3(4.42, SEA, u) : 0;
     g.uRefl.value = 1 - 0.65 * day;
     this.sunSpot();
-    if (u < 0.95) this.fog.say(this.word);
-    else if (!day && Math.abs(u - 2) < 0.25) this.fog.close();
+    if (!day && Math.abs(u - 2) < 0.25) this.fog.close();
+    // on the way back the mist has closed, and somebody has written on it again
+    else if (u < 1.35 && this.toward < 0) this.fog.say(this.word);
     // nobody has to wipe: a pane left alone gets one sweep of the sleeve, so that it explains itself
     const rest = Math.abs(u - Math.round(u)) < 0.12 && !halt;
     if (!rest && this.fog.alone > 1) this.fog.alone = 1;
@@ -705,9 +732,18 @@ export class Stage {
   }
 
   /** Where on the pane the sun stands: that is where it dries first. */
+  /** The morning is a morning: under the horizon at five, on the water at ten to six, high at the sea. */
+  private rise(u: number): void {
+    this.land.u.uSunD.value.set(0.34, lerp(-0.02, 0.085, clamp((u - 3.6) / 1.4)), -1).normalize();
+  }
+
   private sunSpot(): void {
     if (!this.glass) return;
-    const at = this.spot.copy(SUN).add(this.outCam.position).project(this.outCam);
+    const at = this.spot
+      .copy(this.land.u.uSunD.value)
+      .multiplyScalar(500)
+      .add(this.outCam.position)
+      .project(this.outCam);
     const c = this.cam;
     const h = Math.tan((c.fov * Math.PI) / 360) * CLOSE;
     this.glass.u.uSun.value.set(
@@ -725,7 +761,7 @@ export class Stage {
     const { glass, room } = this;
     const { still } = this.o;
     const shut = Math.max(
-      u < 3 ? 1 - step3(2.5, 2.82, u) : step3(3.33, 3.46, u),
+      u < 3 ? 1 - step3(2.5, 2.72, u) : step3(3.33, 3.46, u),
       1 - step3(0, 1, this.open),
     );
     if (!glass || !room || still || shut <= 0) return this.toMain(pass.scene, pass.camera);
@@ -798,6 +834,7 @@ export class Stage {
     L.uTime.value = still ? 3 : this.time;
     L.uBlur.value = Math.max(0.004, this.speed / 170);
     L.uDay.value = 1;
+    this.rise(5);
     L.uCoast.value = 1;
     L.uLake.value = 0;
     L.uFull.value = 1;

@@ -34,7 +34,7 @@ Whole numbers are stops. The way between two stops takes one screen of scroll, t
 
 | Between       | How                                                                                                | Why                                             |
 | ------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 21:04 → 22:30 | A train on the next track covers the glass                                                         | You are on the line now, others are too         |
+| 21:04 → 22:30 | A train on the next track goes by on its own clock, 0.75 s, never at the pace of the scroll        | You are on the line now, others are too         |
 | 22:30 → 00:15 | No cut: we brake into a station                                                                    | 1.2 m/s² is the most a sleeper forgives         |
 | 00:15 → 03:00 | The twin leaves, the mist closes, the eye comes up to the pane; the mist opens on the viaduct      | Breath on glass is the only curtain a berth has |
 | 03:00 → 05:50 | Over the roof into the mouth, lamps go by on the wet pane, the eye draws back into the compartment | You wake up from where you fell asleep          |

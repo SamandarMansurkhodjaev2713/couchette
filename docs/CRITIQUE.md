@@ -116,6 +116,30 @@ One line per finding: what was wrong and where, what was done, how it was checke
 - Four equal frames of a carriage from the side: the compartment had not arrived and the page waited at the ugliest end of the zoom. The compartment no longer waits for the mountain; whoever is still faster keeps the name in the snow and gets the change under a passing train.
 - That train was two beige rectangles when the scroll stopped on it. It has curtains, berths and steel lips round its windows.
 
+## Round 20, the graphics card goes away
+
+- A strip of twenty frames came out white: the computer had been asleep and the browser had lost the scene. The page stood there with an empty hole and a broken picture in its corner. The still frames step in at once now and a new scene is built when somebody looks again. There is a test for it.
+- The smallest drops near a lamp were single pixels and turned into crosses. They are fainter.
+
+## Round 21, what a finger clears
+
+- The wiped place was hardly cleaner than the steam around it. The film is milkier now, the water is really gone from under the hand and the eye opens a little where the milk is.
+- On the phone the pane showed mostly bright snow, and steam in front of snow is white on white. The head lies lower on the pillow: the village stands in the middle, above it is only night. The word on the glass is twice as tall and in reach of a thumb.
+- The train between the valley and the compartment moved with the scroll, so a hand that stopped left a flat green wall with frozen windows on the screen. It runs on its own clock now, three quarters of a second, and is drawn the way an eye sees it: a headlamp, ribbons of light, thrown snow.
+- Snow on the cliff had torn white edges like a picture that did not finish loading. A ledge has a round lip over the drop and thins out towards the wall along the beds of the rock; the snow has a thickness and its own light and dark.
+- The table on the phone ended in the middle of a row and now closes with its last line. On the computer the morning paper stood next to the same button on the sill: the ticket leaves the sill when the paper comes.
+- On a screen 320 pixels wide the button read “Buy a t…”. It fits.
+- Every shadow map carried a colour picture nobody looks at. They hold depth only.
+
+## Round 22, the phone between the first screen and the sea
+
+- The arrival cut the name into “ou / ch” for the first two seconds. A phone now begins above the whole name and a light runs along its letters.
+- The steam was the same grey-blue as the night behind it. There is a night light in the room now, more lamps go past, the villages burn brighter, and the letters are darker than the milk around them.
+- The snow edges on the cliff had teeth of equal size: the net of the ground showed through. The net is finer there.
+- Five screens of morning looked like one. The sun really rises: under the horizon at five, on the water at ten to six, high at the sea; and the stop is a third shorter. So is the one with the three windows.
+- “Sleeper for two” broke the head of the table on the phone into two lines. It says “Sleeper” there.
+- The steel clip under the ticket looked like an empty white bar on the phone. It is gone.
+
 ## Still weak
 
 - Trees beside the line are cards with depth, not models: seen from the side they would be thin. The window never shows them so.

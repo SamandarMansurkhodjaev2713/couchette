@@ -49,6 +49,7 @@ import {
   track,
   type OutsideUniforms,
 } from './valley';
+import { slimShadow } from './shade';
 
 const RADIUS = 175;
 const SPAN = 20;
@@ -210,7 +211,7 @@ export class Pass {
       const out = [from];
       for (let x = from; x < to;) {
         const off = Math.max(0, near - x, x - far);
-        x += Math.min(10, (few ? 3.6 : 2.4) + off * 0.045);
+        x += Math.min(10, (few ? 2.3 : 1.5) + off * 0.05);
         out.push(x);
       }
       return out;
@@ -331,12 +332,9 @@ export class Pass {
     moon.castShadow = true;
     const c = moon.shadow.camera;
     [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-260, 260, 190, -190, 20, 1300];
-    moon.shadow.mapSize.set(few ? 1024 : 2560, few ? 768 : 1880);
+    slimShadow(moon, few ? 1024 : 2560, few ? 768 : 1880);
     moon.shadow.normalBias = few ? 0.7 : 0.3;
     moon.shadow.radius = 1.5;
-    // nothing that throws a shadow here ever moves, so the map is drawn once
-    moon.shadow.autoUpdate = false;
-    moon.shadow.needsUpdate = true;
     this.moon = moon;
     this.scene.add(
       moon,

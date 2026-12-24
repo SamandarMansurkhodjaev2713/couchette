@@ -53,7 +53,7 @@ export function night(): void {
   const narrow = matchMedia('(max-width: 760px)');
   const clock = $('[data-clock]');
   const lampButton = $('[data-lamp]');
-  const canvas = $<HTMLCanvasElement>('[data-stage]');
+  let canvas = $<HTMLCanvasElement>('[data-stage]');
   let stage: Stage | null = null;
   let now = -1;
   let lampOn = false;
@@ -98,6 +98,7 @@ export function night(): void {
 
   // A paper is either on the ledge or behind it. It comes by itself once the night is near its stop and
   // the hand has slowed down, so wherever the scroll rests no paper is cut in half.
+  const sill = $('.ledge');
   const up = slips.map((s) => !s.classList.contains('away'));
   let from = 0;
   let at0 = 0;
@@ -118,10 +119,14 @@ export function night(): void {
         !flat() &&
         !calm.matches &&
         scrollY < (rule.tops[i] ?? 0) + rule.h * 0.28;
-      const on = !early && (up[i] ? off < 0.36 : off < 0.3 && pace < 2.4);
+      // the last page slides over the last paper, which goes down before it is cut in half
+      const under = i === 5 && scrollY + rule.h * 0.8 > rule.foot;
+      const on = !early && !under && (up[i] ? off < 0.36 : off < 0.3 && pace < 2.4);
       if (on === up[i]) return;
       up[i] = on;
       s.classList.toggle('away', !on);
+      // the last paper has the button itself: the ticket leaves the sill
+      if (i === 5) sill.classList.toggle('taken', on);
     });
     clearTimeout(again);
     if (pace > 0) again = window.setTimeout(() => papers(reading(rule)), 90);
@@ -279,6 +284,23 @@ export function night(): void {
     document.documentElement.classList.remove('live', 'arriving');
     still(Math.max(0, now));
   };
+  // The graphics card can be taken away at any moment: a sleeping laptop, a tab in the background of a
+  // phone. The still frames step in at once and a new scene is built when somebody is looking again.
+  let losses = 0;
+  const lost = (s: Stage): void => {
+    s.dispose();
+    stage = null;
+    const next = canvas.cloneNode() as HTMLCanvasElement;
+    canvas.replaceWith(next);
+    canvas = next;
+    giveUp();
+    if (++losses > 3) return;
+    const again = (): void => {
+      if (document.hidden) document.addEventListener('visibilitychange', again, { once: true });
+      else setTimeout(() => void start().catch(giveUp), 700);
+    };
+    again();
+  };
   const start = async (): Promise<void> => {
     if (!chip()) return giveUp();
     const tall = innerWidth / innerHeight < 0.8;
@@ -296,6 +318,15 @@ export function night(): void {
       onJoint: (k) => rails.joint(k),
       busy: held,
     });
+    let gone = false;
+    canvas.addEventListener(
+      'webglcontextlost',
+      () => {
+        gone = true;
+        lost(s);
+      },
+      { once: true },
+    );
     s.lamp = lampOn;
     s.word = copy.wipe;
     s.kind = choice().kind;
@@ -306,6 +337,7 @@ export function night(): void {
     };
     fit();
     await s.loadFirst();
+    if (gone) return;
     stage = s;
     s.u = s.target = reading(rule);
     last = performance.now();
@@ -313,6 +345,8 @@ export function night(): void {
     // first the drawn picture takes over from the still one, then the brakes come off
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
+        if (gone) return;
+        root.classList.remove('flat');
         root.classList.add('live');
         setTimeout(
           () => {
@@ -327,11 +361,12 @@ export function night(): void {
     let w = innerWidth;
     addEventListener('resize', () => {
       // the address bar of a phone changes only the height; the scene is sized for the tallest state
-      if (few && innerWidth === w) return;
+      if (gone || (few && innerWidth === w)) return;
       w = innerWidth;
       fit();
     });
     void s.rest.then(() => {
+      if (gone) return;
       root.classList.add('whole');
       nudge();
     });

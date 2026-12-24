@@ -8,6 +8,13 @@ export async function lost(): Promise<void> {
   const tall = innerWidth / innerHeight < 0.8;
   const s = new Stage({ canvas, tall, few: innerWidth < 760, still: calm.matches, intro: 'none' });
   s.lonely = true;
+  let gone = false;
+  // without the graphics card the still picture underneath is the page
+  canvas.addEventListener('webglcontextlost', () => {
+    gone = true;
+    document.documentElement.classList.remove('live');
+    document.documentElement.classList.add('flat');
+  });
   const fit = (): void => s.resize(innerWidth, innerHeight);
   fit();
   addEventListener('resize', fit);
@@ -16,6 +23,7 @@ export async function lost(): Promise<void> {
   s.u = s.target = 1;
   let last = performance.now();
   const tick = (t: number): void => {
+    if (gone) return;
     s.frame((t - last) / 1000);
     last = t;
     if (!document.hidden && !calm.matches) requestAnimationFrame(tick);

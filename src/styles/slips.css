@@ -5,13 +5,16 @@
   pointer-events: none;
 }
 .stop {
-  height: 180svh;
+  height: 165svh;
 }
 .stop-0 {
   height: 145svh;
 }
 .stop-2 {
-  height: 195svh;
+  height: 155svh;
+}
+.stop-4 {
+  height: 150svh;
 }
 .stop-5 {
   height: 175svh;
@@ -283,6 +286,9 @@ html:not(.js) .scene {
 }
 .nights a:hover {
   text-decoration-thickness: 4px;
+}
+.nights .short {
+  display: none;
 }
 .nights .gone {
   color: #40534f;

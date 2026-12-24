@@ -32,6 +32,7 @@ import { lettering, Path } from './path';
 import type { Job } from './slices';
 import { spruce } from './spruce';
 import { Consist, POOL_HEAD, sheen, type TrainParts } from './train';
+import { slimShadow } from './shade';
 
 export const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
@@ -156,14 +157,18 @@ export function snowMaterial(
          vec3 aw=pow(abs(normalize(vNw)),vec3(3.));aw/=aw.x+aw.y+aw.z;
          float cr=F(vPool.zy*.17)*aw.x+F(vPool.xz*.17+.31)*aw.y+F(vPool.xy*.17+.57)*aw.z;
          float cf=mix(V(vPool.zy*1.1)*aw.x+V(vPool.xz*1.1+.31)*aw.y+V(vPool.xy*1.1+.57)*aw.z,.5,smoothstep(.12,.4,fw));
-         float rk=smoothstep(.27-fw*.03,.36+fw*.05,st+(rn-.5)*.62+(cr-.5)*.30+(cf-.5)*.07);rn*=.35+1.1*cr*cr+.35*cf;
+         float rk=smoothstep(.20-fw*.03,.44+fw*.05,st+(rn-.5)*.62+(cr-.5)*.20);rn*=.35+1.1*cr*cr+.35*cf;
          // snow keeps to the shelves cut into the ground; its edge is drawn here, finer than the net of the ground
-         float bed=fract(vBed.x),torn=F(vPool.xz*.085+vPool.y*.05),rag=(cr-.47)*.15+(cf-.5)*.035;
-         float shelf=smoothstep(.0,.07,bed+rag*.5)*smoothstep(.05,-.05,bed+rag-.44*smoothstep(.41,.70,torn));
+         float bed=fract(vBed.x),torn=F(vPool.xz*.060+vPool.y*.03),rag=(cr-.47)*.10;
+         // a round lip over the drop; towards the wall it thins out into dust
+         float shelf=smoothstep(-.02,.20,bed+rag*.9+(cf-.5)*.05)*smoothstep(.30,-.06,bed+rag-.40*smoothstep(.36,.76,torn));
          rk=mix(rk,1.-shelf,smoothstep(.12,.42,vBed.y));
          float al=vPool.x*.62-vPool.z*.62,yy=vPool.y+al*.16+11.*(F(vec2(al*.026,vPool.y*.022))-.5)+3.*(cr-.5);
          float beds=mix(V(vec2(al*.045,yy*.34))*.60+V(vec2(al*.15,yy*1.05))*.40,.5,smoothstep(.7,2.,fw));
-         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.080,.078)*(.30+1.5*rn)*(.55+.9*beds)*(.72+.5*smoothstep(1.,.55,bed)),rk);
+         // thin snow lies in the grain of the rock, so the way from white to stone runs along the beds
+         rk=smoothstep(.16,.84,rk+((beds-.5)*.55+(cf-.5)*.28)*(1.-abs(2.*rk-1.)));
+         float pack=F(vPool.xz*.13+vPool.y*.09),deep=1.-rk;diffuseColor.rgb*=mix(1.,(.60+.62*pack)*mix(.78,1.,smoothstep(.35,1.,deep)),smoothstep(.12,.42,vBed.y+st));
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.080,.078)*(.30+1.5*rn)*(.55+.9*beds)*mix(.50,1.12,smoothstep(.34,.56,cr+(cf-.5)*.25))*(.72+.5*smoothstep(1.,.55,bed)),rk);
          diffuseColor.rgb*=mix(1.,.55,smoothstep(130.,430.,length(vViewPosition)));`
              : ''
          }`,
@@ -174,7 +179,7 @@ export function snowMaterial(
          ${
            rocky
              ? `// the rock has a body: beds and cracks catch the moon on one side and hold the dark on the other
-         {float h=(cr*3.0+cf*.10+beds*1.5)*rk;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+         {float h=(cr*3.0+cf*.10+beds*1.5)*rk+(1.5*smoothstep(.0,.9,deep)+1.6*pack)*deep*smoothstep(.10,.40,st+vBed.y);vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
           vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gg=sign(det)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(det)*normal-gg*.6);}`
              : ''
          }
@@ -249,14 +254,14 @@ export function track(
   const GROUND = `#include <color_fragment>
    {vec2 q=vPool.xz;float far=smoothstep(.10,.5,sqrt(fwidth(q.x)*fwidth(q.y))*2.);float st=mix(n2(q*13.)*.6+n2(q*29.)*.55,.55,far);
     diffuseColor.rgb*=.35+1.5*st*st;
-    float edge=abs(vWhen.y)+.55*(n2(q*.7)-.5)+.35*(n2(q*4.1)-.5)*(1.-far);edge+=.16*(n2(q*17.)-.5)*(1.-far);float sn=smoothstep(.78,.92,edge);
-    sn=max(sn,smoothstep(.58,.74,n2(q*2.1)*.7+st*.25)*.8*(1.-far));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn);}`;
+    float edge=abs(vWhen.y)+.55*(n2(q*.7)-.5)+.35*(n2(q*4.1)-.5)*(1.-far);edge+=.16*(n2(q*17.)-.5)*(1.-far);float sn=smoothstep(.62,1.02,edge+(.55-st)*.45*(1.-far)); // it lies between the stones, and they stand out of it
+    sn=max(sn,smoothstep(.44,.90,n2(q*2.1)*.62+(1.-st)*.42)*.72*(1.-far));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn);}`;
   // a rail is bright only where the wheels run; its sides are rust
   const STEEL = `#include <color_fragment>
    {float side=smoothstep(.62,.72,abs(vWhen.y));diffuseColor.rgb=mix(diffuseColor.rgb*(.85+.25*n2(vPool.xz*3.)),vec3(.085,.060,.046)*(.7+.6*n2(vPool.xz*9.)),side);}`;
   const WOOD = `#include <color_fragment>
    {vec2 q=vPool.xz;float far=smoothstep(.12,.6,fwidth(q.x)+fwidth(q.y));diffuseColor.rgb*=.6+.8*n2(q*vec2(7.,7.));
-    float sn=smoothstep(.46,.62,n2(q*3.3)*.75+.25*n2(q*17.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn*mix(.9,.25,far));}`;
+    float sn=smoothstep(.36,.74,n2(q*3.3)*.7+.3*n2(q*17.));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.71,.72),sn*mix(.9,.25,far));}`;
   const lit = (m: MeshLambertMaterial, i: number): void => {
     // three materials, one patch function: without its own key the first program would serve them all
     m.customProgramCacheKey = () => `track-${i}`;
@@ -274,18 +279,18 @@ export function track(
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          `#include <common>\nuniform float uWrite;varying vec2 vWhen;${NOISE}${POOL_HEAD}`,
+          `#include <common>\nuniform float uWrite,uKeep;varying vec2 vWhen;${NOISE}${POOL_HEAD}`,
         )
         .replace('#include <color_fragment>', [GROUND, STEEL, WOOD][i] ?? '')
         .replace(
           '#include <clipping_planes_fragment>',
-          '#include <clipping_planes_fragment>\nif(vWhen.x>uWrite)discard;',
+          '#include <clipping_planes_fragment>\nif(vWhen.x>uWrite&&uKeep<.5)discard;',
         )
         .replace(
           '#include <opaque_fragment>',
           // the end that has just been laid is still hot from the hammer
           `outgoingLight+=diffuseColor.rgb*pools(vPool)*1.4;
-           {float d=max(uWrite-vWhen.x,0.);outgoingLight+=vec3(1.,.56,.24)*(.04+diffuseColor.rgb*1.6)*exp(-d*1100.)*5.*step(uWrite,1.19)*smoothstep(0.,.1,uWrite);}
+           {float d=max(uWrite-vWhen.x,0.);outgoingLight+=vec3(1.,.56,.24)*(.04+diffuseColor.rgb*1.6)*exp(-d*mix(1100.,70.,uKeep))*mix(5.,9.,uKeep)*step(vWhen.x,uWrite)*step(uWrite,1.19)*smoothstep(0.,.1,uWrite);}
            #include <opaque_fragment>`,
         );
     };
@@ -421,6 +426,8 @@ export interface OutsideUniforms extends Record<string, IUniform> {
   uGlow: IUniform<number>;
   uCarY: IUniform<number>;
   uWrite: IUniform<number>;
+  /** 1: the name lies there from the start and only a light runs along it */
+  uKeep: IUniform<number>;
 }
 
 export function outsideUniforms(train: Consist, y: number): OutsideUniforms {
@@ -432,6 +439,7 @@ export function outsideUniforms(train: Consist, y: number): OutsideUniforms {
     uCarY: { value: y },
     // how much of the line has been laid, 0..1 along the word; far beyond 1 it is simply there
     uWrite: { value: 1e3 },
+    uKeep: { value: 0 },
   };
 }
 
@@ -533,6 +541,7 @@ export class Valley {
     this.v = 0;
     this.s0 = this.s;
     this.u.uWrite.value = this.from;
+    this.u.uKeep.value = this.tall ? 1 : 0;
   }
 
   private *raise(few: boolean): Job<void> {
@@ -705,10 +714,8 @@ export class Valley {
     this.moon.castShadow = true;
     const c = this.moon.shadow.camera;
     [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-1300, 1300, 1000, -1000, 10, 3200];
-    this.moon.shadow.mapSize.set(few ? 1920 : 3072, few ? 1480 : 2364);
+    slimShadow(this.moon, few ? 1920 : 3072, few ? 1480 : 2364);
     this.moon.shadow.normalBias = 2.5;
-    this.moon.shadow.autoUpdate = false;
-    this.moon.shadow.needsUpdate = true;
     // Speed limit of a curve: v = sqrt(a·r) with 1.1 m/s² sideways; brakes and motors blend the steps.
     const line = this.lines[0] as Path;
     this.speeds = new Float32Array(Math.ceil(line.length / 4) + 1);
@@ -737,7 +744,8 @@ export class Valley {
   update(dt: number, intro: number, dive: number, still: boolean): void {
     this.age += dt;
     sheen.value = 0.5;
-    this.u.uWrite.value = intro >= 1 ? 1e3 : lerp(this.from, 1.2, step3(0.04, 0.9, intro));
+    this.u.uWrite.value =
+      intro >= 1 ? 1e3 : lerp(this.tall ? 0 : this.from, 1.2, step3(0.04, 0.9, intro));
     const line = this.lines[this.row] ?? (this.lines[0] as Path);
     const limit = this.tall ? 11 : (this.speeds[Math.max(0, Math.round((this.s - 60) / 4))] ?? 10);
     if (!still) {
@@ -761,7 +769,8 @@ export class Valley {
       high / (2 * half * (this.tall ? 0.94 : 1.0)),
     );
     const car = this.train.spots[2] ?? this.train.spots[0];
-    const near = 1 - intro;
+    // a phone begins with the whole name and stays above it
+    const near = this.tall ? 0 : 1 - intro;
     // Distance shrinks by a constant factor per unit of time, so the approach feels even.
     const e = Math.max(near, dive);
     const ahead = this.tall ? -6 : 7;
@@ -774,7 +783,8 @@ export class Valley {
           )
         : this.aim.set(car?.x ?? 0, 3, car?.y ?? 0);
     const reach = near > dive ? (this.tall ? 56 : 46) : this.tall ? 46 : 32;
-    const dist = Math.exp(lerp(Math.log(D), Math.log(reach), e));
+    const dist =
+      Math.exp(lerp(Math.log(D), Math.log(reach), e)) * (this.tall ? 1 + 0.05 * (1 - intro) : 1);
     // the arrival looks exactly where it is told to; the dive only leans that way
     const glide = near > dive ? (1 - dist / D) / (1 - reach / D) : 1 - dist / D;
     this.look.set(

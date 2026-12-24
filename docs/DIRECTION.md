@@ -15,7 +15,7 @@
 | 1   | 21:04 | Beside the engine, low, headlamps on snow                                                                                                         | Intro, 2.4 s, any input ends it |
 | 2   | 21:04 | The camera rises: the line spells _couchette_, the train is on the second letter                                                                  | Stop 0, the destination board   |
 | 3   |       | Down towards one lit window                                                                                                                       | Scroll                          |
-| 4   |       | Dark flank and a race of windows: a train on the next track                                                                                       | The cut                         |
+| 4   |       | A headlamp, then ribbons of lamplight and thrown snow: a train on the next track                                                                  | The cut                         |
 | 5   | 22:30 | Upper berth, the pane steamed over, a word on it written by a finger, the village a glow behind                                                   | Stop 1, a hand on the glass     |
 | 6   |       | Lamp on: the window becomes a mirror                                                                                                              | Switch, or L                    |
 | 7   | 00:15 | The other train arrives, its wind tears the mist off; three lit compartments                                                                      | Stop 2, the choice              |

@@ -128,6 +128,7 @@ export const en: Copy = {
     },
     two: {
       name: 'Sleeper for two',
+      short: 'Sleeper',
       from: 'from €189',
       line: 'Two berths, a basin, and nobody else. The price is for the whole compartment.',
       alt: 'Two berths on one side, a wash basin and a mirror on the other.',

@@ -84,6 +84,7 @@ test('form: mistakes are named, a declined payment keeps everything', async ({ p
 test('the lit window, the ticket and the form agree', async ({ page }) => {
   await page.goto('./');
   await goto(page, 2);
+  await expect(page.locator('#stop-2 .slip')).toBeInViewport({ ratio: 0.95 });
   await page.locator('[name=pick][value=two]').check({ force: true });
   await expect(page.locator('[data-ticket-kind]')).toHaveText('Sleeper for two');
   await page.locator('[data-ticket]').click();
@@ -207,6 +208,30 @@ test('a processor pretending to be a graphics chip gets the still frames', async
   await expect(page.locator('html')).toHaveClass(/flat/);
   await goto(page, 3);
   await expect(page.locator('.still:not(.still-first) img')).toHaveAttribute('src', /pass/);
+});
+
+test('a lost graphics card gives still frames and then a new scene', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'headless WebKit has no graphics card to lose');
+  const errors = listen(page);
+  await page.goto('./');
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/whole/, { timeout: 30_000 });
+  await page.evaluate(() =>
+    document
+      .querySelector<HTMLCanvasElement>('[data-stage]')
+      ?.getContext('webgl2')
+      ?.getExtension('WEBGL_lose_context')
+      ?.loseContext(),
+  );
+  await expect(html).toHaveClass(/flat/);
+  await expect(page.locator('.still:not(.still-first) img')).toBeVisible();
+  await expect(html).toHaveClass(/live/, { timeout: 30_000 });
+  await expect(html).not.toHaveClass(/flat/);
+  await expect(page.locator('[data-stage]')).toHaveCount(1);
+  expect(errors.filter((e) => !/context/i.test(e))).toEqual([]);
 });
 
 test('reduced motion keeps the order and the path', async ({ browser, baseURL }) => {

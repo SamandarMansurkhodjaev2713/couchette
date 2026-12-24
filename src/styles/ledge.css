@@ -203,6 +203,20 @@
 .ticket:focus-visible {
   outline-offset: -3px;
 }
+@media (min-width: 761px) {
+  .ticket {
+    transition:
+      transform 0.42s var(--slide),
+      visibility 0s;
+  }
+  .taken .ticket {
+    transform: translateY(112%);
+    visibility: hidden;
+    transition:
+      transform 0.42s var(--slide),
+      visibility 0s 0.42s;
+  }
+}
 .ledge-short {
   grid-template-columns: 1fr auto;
 }

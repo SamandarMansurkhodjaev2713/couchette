@@ -58,14 +58,18 @@
     border-width: 1.5px;
     background: var(--lacquer);
   }
+  /* the dots are drawn small and touched large; their names stay for those who listen */
   .line a {
     padding: 0;
-    height: 14px;
-    font-size: 0;
+    height: 28px;
+    margin-top: -7px;
+    overflow: hidden;
+    font-size: 14px;
+    color: transparent;
   }
   .line a::before {
     left: calc(50% - 6px);
-    top: 1px;
+    top: 8px;
     width: 12px;
     height: 12px;
     border-width: 2.5px;
@@ -85,13 +89,18 @@
   }
   .ticket-paper {
     inset: 0 12px 0 4px;
-    padding: 0 14px 8px;
+    padding: 0 14px;
   }
   .ticket b {
     font-size: 21px;
   }
-  .ticket [data-ticket-kind] {
+  .ticket [data-ticket-kind],
+  .ticket-clip,
+  .nights .long {
     display: none;
+  }
+  .nights .short {
+    display: inline;
   }
   .ticket-hole {
     top: 10px;
@@ -124,16 +133,19 @@
   }
 
   .stop {
-    height: 185lvh;
+    height: 160lvh;
   }
   .stop-0 {
     height: 155lvh;
   }
   .stop-2 {
-    height: 205lvh;
+    height: 150lvh;
+  }
+  .stop-4 {
+    height: 130lvh;
   }
   .stop-5 {
-    height: 185lvh;
+    height: 175lvh;
   }
   .js .night .slip:not(.strip) {
     left: 16px;
@@ -204,7 +216,7 @@
     white-space: nowrap;
   }
   .sheet {
-    padding: 20px 18px 8px;
+    padding: 18px 18px 14px;
   }
   .sheet h2 {
     font-size: 31px;
@@ -227,11 +239,12 @@
     vertical-align: bottom;
     padding-bottom: 5px;
   }
-  .nights thead th:last-child {
-    white-space: normal;
-  }
   .sheet .small {
-    display: none;
+    font-size: 16px;
+    margin-top: 8px;
+  }
+  .nights tbody tr:nth-child(3) > * {
+    border-bottom: 0;
   }
   /* the picture speaks here: three nights on the board, all of them on the booking page */
   .nights tbody tr:nth-child(n + 4) {
@@ -339,6 +352,18 @@
 @media (max-width: 360px) {
   .plate h1:not(.lost h1) {
     font-size: 36px;
+  }
+  .ticket-paper {
+    padding-inline: 11px 8px;
+  }
+  .ticket b {
+    font-size: 18.5px;
+    padding-right: 24px;
+  }
+  .ticket-hole {
+    right: 11px;
+    width: 16px;
+    height: 16px;
   }
   .kind-card b {
     font-size: 16px;

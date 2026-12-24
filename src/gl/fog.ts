@@ -92,21 +92,24 @@ export class Fog {
     c.fillRect(0, 0, w, height);
     this.drips = [];
     const letters = [...word].map((l) => HAND[l]).filter((l) => l !== undefined);
-    const gap = 0.36;
+    const { tall } = this;
+    const gap = tall ? 0.24 : 0.36;
+    // a tall pane gets tall letters, low enough for a thumb
+    const long = tall ? 1.45 : 1;
     const wide = letters.reduce((n, [a]) => n + a + gap, -gap);
-    const size = Math.min(height * (this.tall ? 0.2 : 0.3), (w * (this.tall ? 0.6 : 0.5)) / wide);
-    let x = this.tall ? (w - wide * size) / 2 : w * 0.11;
+    const size = Math.min(height * (tall ? 0.14 : 0.32), (w * (tall ? 0.74 : 0.52)) / wide);
+    let x = tall ? (w - wide * size) / 2 : w * 0.11;
     letters.forEach(([a, strokes], i) => {
-      const y = height * (this.tall ? 0.33 : 0.2) + size * 0.07 * Math.sin(i * 2.3);
+      const y = height * (tall ? 0.47 : 0.2) + size * 0.07 * Math.sin(i * 2.3);
       const k = size * (1 + 0.06 * Math.sin(i * 4.1));
       for (const s of strokes) {
         this.curve(
-          s.map(([p, q]): Dot => [x + (p - q * 0.05) * k, y + q * k]),
-          size * 0.135,
+          s.map(([p, q]): Dot => [x + (p - q * 0.05) * k, y + q * k * long]),
+          size * (tall ? 0.19 : 0.15),
         );
         const end = s[s.length - 1];
         if (end && end[1] > 0.9)
-          this.drop(x + end[0] * k, y + k * 1.05, 2.2 + (i % 3) * 0.7, 0.4 + i);
+          this.drop(x + end[0] * k, y + k * long * 1.03, 2.2 + (i % 3) * 0.7, 0.4 + i);
       }
       x += (a + gap) * size;
     });

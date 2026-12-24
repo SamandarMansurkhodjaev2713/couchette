@@ -28,26 +28,26 @@ vec3 along(vec2 u){vec2 p=1./vec2(textureSize(uTex,0));vec3 m=textureLod(uTex,u,
 vec3 tone(vec3 x){ // filmic shoulder with a slightly lifted, green-leaning toe
  x=max(x*uExp,0.);x=x*(1.+x*.045)/(1.+x*.62);return x;}
 void main(){
- vec2 u=vU;vec3 c=along(u);
- vec3 b=vec3(0);vec2 a=vec2(1.,uRes.x/uRes.y);
+ vec2 u=vU;vec3 c=vec3(0);
+ float x=u.x*2.-1.-mix(2.72,-2.72,uCover),in_=uCover>0.&&uCover<1.?smoothstep(1.74,1.04,abs(x)):0.;
+ // where the passing train hides everything, nothing behind it is worked out
+ if(in_<1.){c=along(u);vec3 b=vec3(0);vec2 a=vec2(1.,uRes.x/uRes.y);
  for(int l=3;l<7;l++){float r=pow(2.,float(l))/uRes.x*.9;for(int i=0;i<4;i++){float t=float(i)*1.571+float(l)*.6;b+=textureLod(uTex,u+vec2(cos(t),sin(t))*a*r,float(l)).rgb;}}
- c=mix(c,b/16.,uBloom);
- // a train on the next track: dark flank, a race of lit windows, gaps between the carriages
+ c=mix(c,b/16.,uBloom);}
+ // A train on the next track goes by in three quarters of a second. The eye keeps no window of it, only
+ // what a long exposure keeps: ribbons of lamplight, a dark flank, the headlamp that comes first.
  if(uCover>0.&&uCover<1.){
-  float w=1.9;float x0=mix(1.45,-1.45-w,uCover);float x=(u.x-.5)*2.;float in_=smoothstep(x0-.10,x0+.02,x)*smoothstep(x0+w*1.25+.10,x0+w*1.25-.02,x);
-  float X=u.x*4.2+uRun;float seg=fract(X*.62),car=fract(X*.62/9.);float y=u.y;
-  // one window: rounded corners, a steel lip, curtains drawn a little way, a berth or an open door inside
-  float r=h11(floor(X*.62)),q=h11(floor(X*.62)+7.3);vec2 w2=vec2((seg-.44)/.33,(y-.545)/.175);
-  float d=length(max(abs(w2)-vec2(.80,.76),0.))-.22,open=smoothstep(.10,-.06,d),lip=smoothstep(.20,.12,d)*smoothstep(-.02,.10,d);
-  float rib=.5+.5*sin(y*310.);vec3 k=vec3(.004,.013,.0125)+vec3(.010,.022,.021)*smoothstep(.2,.9,y)*(.8+.2*rib*step(y,.34))+vec3(.05,.07,.068)*exp(-pow((y-.80)*34.,2.));
-  k+=vec3(.42,.20,.14)*.35*smoothstep(.24,.245,y)*smoothstep(.295,.29,y);k+=vec3(.10,.125,.12)*lip;
-  float cloth=smoothstep(mix(.28,.70,q),mix(.28,.70,q)+.10,abs(w2.x)),fold=.55+.45*sin(w2.x*46.+q*9.);
-  float lamp=r<.22?.05:r<.5?.45:1.1;vec3 in2=vec3(1.,.66,.39)*(.35+.75*smoothstep(-.9,.9,w2.y)+.9*exp(-dot(w2-vec2(q-.5,.8),w2-vec2(q-.5,.8))*3.));
-  in2*=mix(1.,.16,smoothstep(.05,.0,abs(w2.y+.18)-.09)*step(.35,q))*mix(1.,.30,smoothstep(.02,-.02,w2.y+.62));
-  in2=mix(in2,vec3(.62,.13,.07)*fold*(.5+.5*smoothstep(-1.,.8,w2.y)),cloth);k=mix(k,in2*lamp,open);
-  k+=vec3(1.,.66,.39)*.05*exp(-abs(y-.54)*4.);
-  k*=mix(1.,.12,smoothstep(.011,.007,car)+smoothstep(.992,.996,car)); // the bellows between two carriages
-c=mix(c,k/uExp*1.4,in_);}
+  float y=u.y,X=x*min(1.6,1.6*uRes.x/uRes.y)+uRun;
+  float fine=n2(vec2(X*.5,y*330.)),slow=n2(vec2(X*.8,y*46.)),beat=.72+.28*sin(X*7.3);
+  float pane=smoothstep(.385,.43,y)*smoothstep(.735,.69,y);
+  vec3 k=vec3(.006,.017,.016)*(.5+slow)+vec3(.05,.07,.068)*exp(-pow((y-.80)*30.,2.))*(.6+.8*fine)+vec3(.15,.07,.05)*smoothstep(.235,.250,y)*smoothstep(.305,.290,y)*(.6+.6*fine);
+  k+=pane*beat*mix(vec3(.50,.11,.06),vec3(1.,.62,.34),smoothstep(.25,.70,slow))*(.20+.75*fine*fine+.35*slow);
+  k+=beat*vec3(1.,.70,.42)*(1.1*exp(-pow((y-.655)*75.,2.))+.34*exp(-pow((y-.515)*120.,2.)));
+  k+=vec3(1.,.62,.34)*.05*exp(-abs(y-.55)*5.);
+  k*=1.-.82*exp(-pow((fract(x*.62+.5)-.5)*13.,2.)); // the bellows between two carriages
+  if(y<.24){float dust=smoothstep(.24,.0,y)*(.35+.9*n2(vec2(X*1.7,y*13.)));k=mix(k,vec3(.080,.115,.120),clamp(dust,0.,.85));} // snow thrown up by the wheels
+  c=mix(c,k/uExp*1.5,in_);
+  vec2 h=vec2((x+1.52)*.9,(y-.35)*2.4);c+=vec3(1.,.74,.46)/uExp*(1.5*exp(-dot(h,h)*26.)+.34*exp(-dot(h,h)*3.2));}
  float v=length((u-.5)*vec2(1.,.92));c*=1.-mix(.42,.16,uDayP)*smoothstep(.35,.85,v);
  c=tone(c);c=pow(c,vec3(1./2.2));
  c+=(h21(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.020;

@@ -12,14 +12,14 @@ float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n2(p);p=mat2(1.6,1.2
 /** One sky for the window, the finale and both outside views. x = dawn 0..1. */
 export const SKY = /* glsl */ `
 uniform float uDay;
-const vec3 SUN=normalize(vec3(.34,.055,-1.));
+uniform vec3 uSunD;
 vec3 skyCol(vec3 d){
  float h=max(d.y,0.);
  vec3 night=mix(vec3(.020,.052,.058),vec3(.0032,.0105,.0135),pow(clamp(h*1.5,0.,1.),.55));
  night+=vec3(.022,.040,.040)*exp(-h*9.);
  vec3 top=vec3(.055,.215,.31),mid=vec3(.33,.47,.53),low=vec3(1.12,.60,.43);
  vec3 day=mix(low,mid,smoothstep(0.,.17,h));day=mix(day,top,smoothstep(.12,.75,h));
- float s=max(dot(d,SUN),0.);
+ float s=max(dot(d,uSunD),0.);
  day+=vec3(1.1,.48,.22)*pow(s,7.)*.55*exp(-h*3.)+vec3(1.4,.8,.45)*pow(s,90.)*.8;
  return mix(night,day,uDay);}
 `;

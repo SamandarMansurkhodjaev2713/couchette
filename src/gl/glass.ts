@@ -18,7 +18,7 @@ void main(){vU=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(
 const FRAG = /* glsl */ `
 precision highp float;
 in vec2 vU;in vec3 vP;out vec4 o;
-uniform sampler2D uOut,uRef,uWipe;uniform vec2 uRes,uSize;uniform float uTop,uFog,uRefl,uLamp,uTime,uLod;uniform vec3 uEyeIn,uLampTint,uSky,uTwin;uniform vec3 uLampC[4];uniform vec4 uLampP[4];uniform vec4 uDrop[DROPS];uniform float uBlow,uGust,uDry;uniform vec2 uSun;
+uniform sampler2D uOut,uRef,uWipe;uniform vec2 uRes,uSize;uniform float uTop,uFog,uRefl,uLamp,uTime,uLod;uniform vec3 uEyeIn,uLampTint,uSky,uTwin;uniform vec3 uLampC[4];uniform vec4 uLampP[4];uniform vec4 uDrop[DROPS];uniform float uBlow,uGust,uDry,uDay;uniform vec2 uSun;
 ${NOISE}
 vec3 blur(vec2 s,float lod,float r){vec3 c=vec3(0);float a=h21(gl_FragCoord.xy)*6.283;
  for(int i=0;i<7;i++){float k=sqrt((float(i)+.5)/7.),t=a+float(i)*2.4;c+=textureLod(uOut,s+vec2(cos(t),sin(t)*uRes.x/uRes.y)*k*r,lod).rgb;}return c/7.;}
@@ -51,14 +51,18 @@ void main(){
  float cold=clamp(uFog*(1.-gone)*1.1+smoothstep(.26,.02,edge)*.8,0.,1.)*(1.-late),wet=1.-late,path;vec4 b=run(vP.xy,path)*(1.-w)*wet;path*=(1.-w)*wet;film*=1.-path*.86;
  // drops that ran from under a hand: a hanging head, longer the faster it goes
  for(int i=0;i<DROPS;i++){vec4 D=uDrop[i];if(D.z<=0.)continue;vec2 d=(vU-D.xy)*uSize/D.z;d.y*=d.y>0.?mix(.72,.42,D.w):1.;float l=length(d);if(l<1.)b=vec4(-d*(1.15-sqrt(1.-l*l)*.55),smoothstep(1.,.8,l),smoothstep(.6,1.,l)*step(0.,d.y))*wet;}
- if(b.z<=0.)b=beads(vP.xy,.0125,(.07*wet+.10*cold)*(1.-path)+.4*rim,1.);if(b.z<=0.)b=beads(vP.xy,.0062,.10*wet+.16*cold+.45*rim,7.);if(b.z<=0.)b=beads(vP.xy,.0031,(.10*wet+.42*cold)*(1.-w)+.4*rim,17.);
+ if(b.z<=0.)b=beads(vP.xy,.0125,(.07*wet+.10*cold)*(1.-path)*(1.-w*.9)+.4*rim,1.);if(b.z<=0.)b=beads(vP.xy,.0062,(.10*wet+.16*cold)*(1.-w*.94)+.45*rim,7.);if(b.z<=0.){b=beads(vP.xy,.0031,(.10*wet+.42*cold)*(1.-w)+.4*rim,17.);b.z*=.45;}
  vec2 off=b.xy*b.z*.085+vec2(wx,wy)*.005;
  vec3 clear=textureLod(uOut,s+off*vec2(1.,uRes.x/uRes.y),b.z*1.2).rgb;
+ // without the milk a night has its full range again: the dark is dark, a lamp is a lamp
+ clear*=mix(1.,.66+.95*smoothstep(.012,.11,dot(clear,vec3(.3,.59,.11))),w*uFog*wet);
  vec3 soft=film>.012?blur(s,uLod+3.,.030)*.62+blur(s,uLod+4.6,.075)*.38:vec3(0);
  // the film scatters whatever light falls on it, from both sides
- vec3 milk=uSky*.10+uLampTint*uLamp*.075+uTwin*.045+vec3(.011,.0178,.0182);
- for(int i=0;i<4;i++){vec2 q=vP.xy-mix(uEyeIn.xy,uLampP[i].xy,uEyeIn.z/(uEyeIn.z-uLampP[i].z));milk+=uLampC[i]*.16*exp(-dot(q,q)*5.);}
- vec3 c=mix(clear,soft*.92+milk,film*(1.-b.z*.92));
+ vec3 milk=uSky*.10+uLampTint*uLamp*.075+uTwin*.045+vec3(.0345,.0405,.0365)*(.86+.28*br);
+ // the warm air it came from: a night light somewhere behind the pillow
+ milk+=vec3(.034,.021,.012)*(1.-uDay)*smoothstep(.95,.0,length((vU-vec2(.5,.36))*vec2(.85,1.)));
+ for(int i=0;i<4;i++){vec2 q=vP.xy-mix(uEyeIn.xy,uLampP[i].xy,uEyeIn.z/(uEyeIn.z-uLampP[i].z));milk+=uLampC[i]*.19*exp(-dot(q,q)*5.);}
+ vec3 c=mix(clear,soft*.84+milk,film*(1.-b.z*.92));
  // each drop is a lens: a dark rim above, a gathered glint of the lamps below
  vec3 lens=uSky*.35+uLampTint*uLamp*.16+uTwin*.25+vec3(.006,.010,.010);for(int i=0;i<4;i++)lens+=uLampC[i]*.10*exp(-abs(uLampP[i].x-vP.x)*.5);
  c*=1.-.46*b.w*b.z*(1.-.6*uLamp);c+=b.z*(pow(max(b.y,0.),3.)*.9+.05)*lens;

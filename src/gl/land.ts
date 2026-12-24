@@ -68,7 +68,7 @@ vec3 range(vec3 bg,vec3 e,vec3 d,float D,float base,float H,float sc,float seed,
  vec3 hz=skyCol(normalize(vec3(d.x,.015,d.z)));
  float hk=haze*(1.-.45*clamp((y-base)/max(H,1.),0.,1.));
  c=mix(c,hz,mix(hk,min(1.,hk*1.6+.12),uDay));
- if(lit.x>0.)c+=lights(vec2(x,y-base-4.),px,lit.y,seed,lit.x*uTown,sm)*2.6*(1.-uDay);
+ if(lit.x>0.)c+=lights(vec2(x,y-base-4.),px,lit.y,seed,lit.x*uTown,sm)*4.2*(1.-uDay);
  return mix(bg,c,a);}
 vec3 far(vec3 e,vec3 d,float sm){
  vec3 c=skyCol(d);
@@ -76,7 +76,7 @@ vec3 far(vec3 e,vec3 d,float sm){
   vec2 g=vec2(atan(d.x,-d.z),d.y)*vec2(150.,170.);vec2 i=floor(g),f=fract(g)-.5;float r=h21(i);
   vec2 q=(h22(i+4.)-.5)*.6;float s=exp(-dot(f-q,f-q)*mix(420.,120.,step(.996,r)));
   c+=s*step(.955,r)*vec3(.72,.92,.95)*smoothstep(.02,.30,d.y)*(1.-uDay)*(.25+1.6*h21(i+9.))*(1.-sm*.7);}
- if(uDay>.01){vec3 q=d;float s=dot(q,SUN);c+=vec3(9.,4.6,2.1)*smoothstep(.99980,.99993,s)*uDay;
+ if(uDay>.01){vec3 q=d;float s=dot(q,uSunD);c+=vec3(9.,4.6,2.1)*smoothstep(.99980,.99993,s)*uDay;
   // long thin cloud over the horizon
   float cl=fbm(vec2(d.x*2.2+uTime*.002,d.y*26.));c=mix(c,vec3(1.5,.72,.48),smoothstep(.52,.80,cl)*smoothstep(.03,.10,d.y)*smoothstep(.40,.16,d.y)*.42*uDay);}
  float m=1.-uCoast;
@@ -103,7 +103,7 @@ void main(){
   float F=.02+.98*pow(1.-max(dot(-d,n),0.),5.);
   vec3 R;
   if(uCoast>.5){R=skyCol(r);
-   float s=max(dot(r,SUN),0.);float slope=mix(900.,170.,clamp(uFull+.35,0.,1.));
+   float s=max(dot(r,uSunD),0.);float slope=mix(900.,170.,clamp(uFull+.35,0.,1.));
    float gl=exp(-(1.-s)*slope);float sp=smoothstep(.45,.95,n2(p.xz*vec2(.55,.16)+vec2(T*.6,-T*.35))*.6+n2(p.xz*vec2(1.7,.5)-T*.8)*.55);
    R+=vec3(5.2,2.6,1.35)*gl*(.22+1.5*sp);
    vec3 body=mix(vec3(.012,.085,.105),vec3(.045,.190,.200),clamp(g.x*2.+.4,0.,1.));
@@ -177,6 +177,7 @@ export class Land {
     uPx: { value: 0.001 },
     uBlur: { value: 0.2 },
     uDay: { value: 0 },
+    uSunD: { value: new Vector3(0.34, 0.055, -1).normalize() },
     uLake: { value: 1 },
     uTown: { value: 1 },
     uCoast: { value: 0 },

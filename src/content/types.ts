@@ -4,6 +4,8 @@ export type PageId = 'home' | 'compartments' | 'route' | 'dining' | 'booking' | 
 
 export interface KindCopy {
   name: string;
+  /** where a column is narrow */
+  short?: string;
   from: string;
   line: string;
   alt: string;
