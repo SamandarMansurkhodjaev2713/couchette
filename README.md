@@ -1,6 +1,6 @@
 # Couchette
 
-![A quarter past midnight: the train from Trieste stands beside ours, one compartment is lit](docs/media/cover.jpg)
+![Half past ten: a hand has wiped the steamed window, behind it a lit house and snow](docs/media/cover.jpg)
 
 A site for a night train that does not exist, from Zürich to Trieste. You spend the night on the upper berth: the land goes by at its real speed, the glass fogs up and can be wiped, the reading lamp turns the window into a mirror. At a quarter past midnight a second train stops alongside, and its three lit windows are the three things on sale. In the morning there is the sea.
 

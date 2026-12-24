@@ -348,7 +348,7 @@ export class Stage {
     const dpr = this.density * this.quality;
     const [W, H] = [Math.max(2, Math.round(w * dpr)), Math.max(2, Math.round(h * dpr))];
     this.main.setSize(W, H);
-    this.out.setSize(Math.round(W * 0.85), Math.round(H * 0.85));
+    this.out.setSize(Math.round(W * 0.74), Math.round(H * 0.74));
     this.ref.setSize(W >> 1, H >> 1);
   }
 
