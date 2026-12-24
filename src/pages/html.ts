@@ -1,3 +1,4 @@
+import { HAZE } from './haze';
 import { en } from '../content/en';
 import { ru } from '../content/ru';
 import type { Copy, Kind, Lang, PageId } from '../content/types';
@@ -190,7 +191,9 @@ ${
     ? `var been=0;try{been=w.sessionStorage.getItem('couchette:intro')}catch(e){}
 var fresh=!been&&!w.location.hash&&!(w.history.state&&w.history.state.id)&&!w.matchMedia('(prefers-reduced-motion: reduce)').matches&&!!w.WebGL2RenderingContext;
 if(fresh)h.classList.add('arriving','drifts');
-var l=d.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=h.dataset.root+'stills/'+(fresh?'first':'valley')+(w.innerWidth/w.innerHeight<=.8?'-tall':'')+'.webp';d.head.appendChild(l);`
+var n=(fresh?'first':'valley')+(w.innerWidth/w.innerHeight<=.8?'-tall':'');
+h.style.setProperty('--haze','url(data:image/webp;base64,'+${JSON.stringify(HAZE)}[n]+')');
+var l=d.createElement('link');l.rel='preload';l.as='image';l.fetchPriority='high';l.href=h.dataset.root+'stills/'+n+'.webp';d.head.appendChild(l);`
     : ''
 }})(document,window)`;
 
@@ -220,7 +223,7 @@ ${base}<title>${t.titles[page]}</title>
 <meta vite-ignore property="og:image" content="${root}stills/cover.jpg">
 <link vite-ignore rel="icon" href="${root}icon.svg" type="image/svg+xml">
 ${page === 'missing' ? '<meta name="robots" content="noindex">' : `<link vite-ignore rel="alternate" hreflang="en" href="${root}${PATHS[page]}"><link vite-ignore rel="alternate" hreflang="ru" href="${root}ru/${PATHS[page]}">`}
-<link vite-ignore rel="preload" href="${root}fonts/${lang === 'ru' ? 'overpass-c' : 'overpass'}.woff2" as="font" type="font/woff2" crossorigin>
+${(lang === 'ru' ? ['overpass-c', 'overpass'] : ['overpass']).map((f) => `<link vite-ignore rel="preload" href="${root}fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('')}
 <script>${boot(page, lang)}</script>
 <link rel="stylesheet" href="/src/styles/main.css">
 <script type="module" src="/src/main.ts"></script>

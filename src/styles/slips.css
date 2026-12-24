@@ -28,6 +28,8 @@
   left: var(--edge);
   transition: transform 0.42s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
+/* the ledge is cleared while the timetable hangs over it */
+.unfolded .night .slip,
 .js .night .slip.away {
   opacity: 0;
   pointer-events: none;
@@ -81,7 +83,6 @@ html:not(.js) .scene {
   position: absolute;
   inset: 0;
   color: var(--ink);
-  text-align: right;
 }
 .tick::after {
   content: attr(data-was);

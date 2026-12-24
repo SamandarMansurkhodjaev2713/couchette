@@ -284,3 +284,9 @@
 .page-booking .done {
   padding-top: clamp(96px, 14vh, 140px);
 }
+@media (pointer: coarse) {
+  .check input {
+    width: 44px;
+    height: 44px;
+  }
+}

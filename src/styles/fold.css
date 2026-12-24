@@ -25,6 +25,21 @@
 .fold::backdrop {
   background: none;
 }
+/* a page of text steps back into the dark behind the sheet; the night needs no such help */
+body:not(.is-home) .fold::backdrop {
+  background: #041615;
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+body:not(.is-home) .fold.open::backdrop {
+  opacity: 0.8;
+  animation: dusk 0.4s linear;
+}
+@keyframes dusk {
+  from {
+    opacity: 0;
+  }
+}
 html:not(.js) .fold:target {
   display: block;
   position: static;

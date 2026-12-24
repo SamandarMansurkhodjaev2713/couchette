@@ -159,6 +159,8 @@ h2:focus-visible {
 }
 .still img {
   object-fit: cover;
+  /* a breath of the picture itself, there with the first paint */
+  background: var(--haze, none) center / cover;
 }
 .scene canvas {
   opacity: 0;

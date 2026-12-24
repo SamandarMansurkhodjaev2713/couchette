@@ -338,7 +338,7 @@
     height: 100%;
   }
   .form {
-    padding: 28px 16px 36px;
+    padding: 28px 16px 68px;
   }
   .form .kinds {
     grid-template-columns: 1fr;

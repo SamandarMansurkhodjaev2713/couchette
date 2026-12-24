@@ -261,6 +261,44 @@ test('the other language keeps the place, the way back and the sign over the doo
   expect(errors).toEqual([]);
 });
 
+test('the night is there before a single picture has come', async ({ page, browserName }) => {
+  // WebKit takes no screenshot while a file is on its way, so there the files are refused
+  await page.route(/\/stills\/|\/models\//, (r) =>
+    browserName === 'webkit' ? r.abort() : undefined,
+  );
+  for (const path of ['./', './ru/']) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('h1')).toBeVisible();
+    const bare = await page.screenshot({
+      style: '.night,.top,.ledge,.flurry,.foot{visibility:hidden!important}',
+    });
+    const light = await page.evaluate(async (shot) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${shot}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [8, 8];
+      const g = c.getContext('2d') as CanvasRenderingContext2D;
+      g.drawImage(img, 0, 0, img.width, img.height * 0.8, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      return d.reduce((sum, v, i) => sum + (i % 4 === 1 ? v : 0), 0) / 64;
+    }, bare.toString('base64'));
+    // the empty window is #071a1a
+    expect(light).toBeGreaterThan(45);
+  }
+});
+
+test('the timetable hangs over a cleared ledge', async ({ page }) => {
+  await page.goto('./');
+  const plate = page.locator('.plate');
+  await expect(plate).toBeInViewport();
+  await page.locator('[data-menu]').click();
+  await expect(plate).toHaveCSS('opacity', '0');
+  await page.keyboard.press('Escape');
+  await expect(plate).toHaveCSS('opacity', '1');
+  await expect(plate).toBeInViewport();
+});
+
 test('the first picture moves from the first second, and the sign does not blink', async ({
   page,
 }) => {

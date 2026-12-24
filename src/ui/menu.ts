@@ -117,6 +117,7 @@ export function menu(): void {
     d.classList.remove('flat-out');
     d.classList.toggle('open', to === 1);
     opener.setAttribute('aria-expanded', String(to === 1));
+    document.documentElement.classList.toggle('unfolded', to === 1);
     if (calm.matches) p = to;
     if (raf) return;
     last = performance.now();
@@ -176,7 +177,7 @@ export function menu(): void {
     [want, p, v] = [0, 0, 0];
     opener.setAttribute('aria-expanded', 'false');
     d.classList.remove('open', 'flat-out');
-    document.documentElement.classList.remove('folded');
+    document.documentElement.classList.remove('folded', 'unfolded');
   });
   // On a phone the sheet goes back up with the finger: it is held by the same number the spring moves.
   let [x0, y0, p0] = [0, 0, 1];
