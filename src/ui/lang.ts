@@ -2,6 +2,7 @@ import { rails } from '../audio/rails';
 import type { Lang, PageId } from '../content/types';
 import { PATHS, render } from '../pages/html';
 import { save } from '../state/store';
+import { ROOT, settle } from './address';
 import { $, $$, calm, lang, speak, hold } from './dom';
 import { Board } from './flap';
 import { fresh, keep } from './place';
@@ -38,10 +39,10 @@ function translate(now: Element, next: Element): void {
 }
 
 const page = (): PageId => (document.documentElement.dataset.page ?? 'home') as PageId;
-const here = (): Lang => {
-  const root = new URL(document.documentElement.dataset.root ?? './', document.baseURI).pathname;
-  return location.pathname.slice(root.length).startsWith('ru/') ? 'ru' : 'en';
-};
+/** This page in one of the two languages. */
+const address = (l: Lang): string => `${ROOT}${l === 'ru' ? 'ru/' : ''}${PATHS[page()]}`;
+const here = (): Lang =>
+  location.pathname.slice(new URL(ROOT).pathname.length).startsWith('ru/') ? 'ru' : 'en';
 let board: Board | null = null;
 
 const letters = (): Promise<unknown> =>
@@ -53,6 +54,7 @@ function prepare(to: Lang): Document {
   let d = pages.get(to);
   if (!d) {
     d = new DOMParser().parseFromString(render(page(), to), 'text/html');
+    settle(d, address(to));
     pages.set(to, d);
   }
   return d;
@@ -60,31 +62,22 @@ function prepare(to: Lang): Document {
 
 /** Turns every word on the page over, in place: the train keeps rolling, the form keeps its entries. */
 export function turn(to: Lang, push: boolean): void {
+  // pressed twice, turned once
+  if (to === lang) return;
   board?.finish();
   hold(1100);
   const h = document.documentElement;
   const next = prepare(to);
   const focus = document.activeElement;
   board = new Board();
-  // pictures that have not been fetched yet must keep pointing at the same file from the new address
-  $$<HTMLImageElement>('img').forEach((i) => {
-    if (!i.complete || !i.naturalWidth)
-      i.src = new URL(i.getAttribute('src') ?? '', document.baseURI).href;
-  });
-  $$<HTMLSourceElement>('source').forEach(
-    (s) => (s.srcset = new URL(s.srcset, document.baseURI).href),
-  );
-  const root = new URL(h.dataset.root ?? './', document.baseURI).href;
-  $('link[rel=icon]').setAttribute('href', `${root}icon.svg`);
-  if (push) keep();
-  if (push)
-    history.pushState(
-      fresh(),
-      '',
-      `${root}${to === 'ru' ? 'ru/' : ''}${PATHS[page()]}${location.search}${location.hash}`,
-    );
+  $('link[rel=icon]').setAttribute('href', `${ROOT}icon.svg`);
+  if (push) {
+    // the first turn is always one of these, so by the time somebody goes back nothing is relative
+    settle(document, document.baseURI);
+    keep();
+    history.pushState(fresh(), '', address(to) + location.search + location.hash);
+  }
   h.lang = next.documentElement.lang;
-  h.dataset.root = next.documentElement.dataset.root ?? './';
   document.title = next.title;
   for (const s of [
     'meta[name=description]',
@@ -123,6 +116,8 @@ export function languages(): void {
     a.addEventListener('pointerenter', near);
     a.addEventListener('focus', near);
     a.addEventListener('click', (e) => {
+      // the second half of a double press would only turn everything back
+      if (e.detail > 1) return e.preventDefault();
       const to: Lang = a.dataset.lang === 'ru' ? 'ru' : 'en';
       save('lang', to);
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;

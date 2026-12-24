@@ -96,6 +96,11 @@ h2 {
 p {
   text-wrap: pretty;
 }
+a,
+label[for],
+select {
+  cursor: pointer;
+}
 ::selection {
   background: var(--cloth);
   color: #fff;
@@ -218,6 +223,15 @@ h2:focus-visible {
 .live .still {
   visibility: hidden;
   transition: visibility 0s 0.3s;
+}
+/* this stop is not built yet: its still stands in for it */
+.live.waits .scene canvas {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+.live.waits .still {
+  visibility: visible;
+  transition: none;
 }
 .flaps {
   position: fixed;

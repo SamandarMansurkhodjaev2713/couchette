@@ -162,6 +162,105 @@ test('the board turns to the other language in place and back again', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('no address leads out of the site while the language changes', async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  // The site lives in a folder, as it does where it is published: a wrong step up is then a step outside.
+  const [site, folder] = [new URL(baseURL ?? ''), '/somebody/couchette/'];
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const { protocol, pathname } = new URL(r.url());
+    if (/^http/.test(protocol) && !pathname.startsWith(folder)) outside.push(pathname);
+  });
+  page.on('response', (r) => void (r.status() >= 400 && outside.push(`${r.status()} ${r.url()}`)));
+  await page.route(`**${folder}**`, async (route) => {
+    const url = new URL(route.request().url());
+    url.pathname = site.pathname + url.pathname.slice(folder.length);
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  const addresses = (): Promise<string[]> =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('body [href], body [src], body [srcset]')].map((e) => {
+        const to =
+          e.getAttribute('srcset') ?? e.getAttribute('src') ?? e.getAttribute('href') ?? '';
+        // which still is up depends on the hour, not on the language
+        return new URL(to, document.baseURI).pathname.replace(/(stills\/).*/, '$1');
+      }),
+    );
+  const html = page.locator('html');
+  for (const path of ['', 'booking/']) {
+    await page.goto(`${site.origin}${folder}${path}?lang=en`);
+    await expect(html).toHaveAttribute('data-root', /^http/);
+    const english = await addresses();
+    // looked at on every frame, the ones between two languages too
+    await page.evaluate((root) => {
+      const strays = new Set<string>();
+      Object.assign(window, { strays });
+      const look = (): void => {
+        for (const a of document.querySelectorAll('a'))
+          if (a.protocol !== 'mailto:' && !a.pathname.startsWith(root)) strays.add(a.href);
+        requestAnimationFrame(look);
+      };
+      look();
+    }, folder);
+    for (const lang of ['ru', 'en', 'ru', 'en']) {
+      await page.locator('.top [data-lang]').dblclick();
+      await expect(html).toHaveAttribute('lang', lang);
+    }
+    expect(new URL(page.url()).pathname).toBe(folder + path);
+    expect(await addresses()).toEqual(english);
+    // a double press was one step, so four steps back lead through all of them
+    for (const lang of ['ru', 'en', 'ru', 'en']) {
+      await page.goBack();
+      await expect(html).toHaveAttribute('lang', lang);
+      expect(new URL(page.url()).pathname).toBe(folder + (lang === 'ru' ? 'ru/' : '') + path);
+    }
+    expect(await addresses()).toEqual(english);
+    expect(
+      await page.evaluate(() => [...(window as unknown as { strays: Set<string> }).strays]),
+    ).toEqual([]);
+  }
+  expect(outside).toEqual([]);
+});
+
+test('the other language keeps the place, the way back and the sign over the door', async ({
+  page,
+}) => {
+  const errors = listen(page);
+  const html = page.locator('html');
+  const y = (): Promise<number> => page.evaluate(() => Math.round(scrollY));
+  const path = (): string => new URL(page.url()).pathname;
+  for (const at of ['', 'compartments/']) {
+    await page.goto(`./ru/${at}`);
+    await page.waitForLoadState('load');
+    await page.evaluate(() => {
+      const way = document.documentElement.scrollHeight - innerHeight;
+      scrollTo({ top: way / 2, behavior: 'instant' });
+    });
+    await page.waitForTimeout(400);
+    const place = await y();
+    expect(place).toBeGreaterThan(100);
+    await page.locator('.top [data-lang]').click();
+    await expect(html).toHaveAttribute('lang', 'en');
+    expect(path()).toBe(`/${at}`);
+    expect(Math.abs((await y()) - place)).toBeLessThan(120);
+    await page.goBack();
+    await expect(html).toHaveAttribute('lang', 'ru');
+    expect(path()).toBe(`/ru/${at}`);
+    await page.waitForTimeout(900);
+    expect(Math.abs((await y()) - place)).toBeLessThan(120);
+    // the sign leads home in the language somebody is reading, here and after another turn
+    await page.locator('.top [data-lang]').click();
+    await expect(html).toHaveAttribute('lang', 'en');
+    expect(await page.locator('.brand').evaluate((a) => (a as HTMLAnchorElement).pathname)).toBe(
+      '/',
+    );
+    expect(await page.locator('.top [data-lang]').getAttribute('href')).toMatch(
+      new RegExp(`/ru/${at}$`),
+    );
+  }
+  expect(errors).toEqual([]);
+});
+
 test('an impatient visitor gets the finished picture at once', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('html')).toHaveClass(/live|flat/, { timeout: 30_000 });
@@ -417,6 +516,24 @@ test('whoever is faster than the scene sees the picture of every stop', async ({
   // and after ten seconds nobody waits any more
   await expect(page.locator('html')).toHaveClass(/flat/, { timeout: 15_000 });
   await expect(page.locator('.arrive')).not.toHaveClass(/away/);
+});
+
+test('a stop that is not built yet is a still, not another place', async ({ page }) => {
+  const errors = listen(page);
+  await page.route(/\/models\/room-/, () => undefined);
+  await page.goto('./');
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/live|flat/, { timeout: 60_000 });
+  test.skip(await flat(page), 'needs a graphics card');
+  await goto(page, 4);
+  await expect(html).toHaveClass(/waits/);
+  const img = page.locator('.still:not(.still-first) img');
+  await expect(img).toHaveAttribute('src', /dawn/);
+  await expect(img).toBeVisible();
+  await expect(page.locator('[data-advice]')).toBeHidden();
+  await goto(page, 0);
+  await expect(html).not.toHaveClass(/waits/, { timeout: 30_000 });
+  expect(errors).toEqual([]);
 });
 
 test('a plate on the window says what a hand can do, once', async ({ page }) => {

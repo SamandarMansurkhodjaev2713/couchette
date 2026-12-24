@@ -204,9 +204,11 @@ export class Stage {
     valley.update(0, step3(0.1, 1, this.introT), 0, true);
     await this.warm(valley.scene, valley.camera);
     this.rest = this.loadRest(parts);
+    // a file that never comes costs its own stops their scene, never the valley
+    const settled = this.rest.catch(() => undefined);
     // on a quick line everything is ready before the train moves; on a slow one it leaves on time
     // and the rest of the night is prepared after it has arrived in the picture
-    if (this.introT < 1) await Promise.race([this.rest, new Promise((ok) => setTimeout(ok, 600))]);
+    if (this.introT < 1) await Promise.race([settled, new Promise((ok) => setTimeout(ok, 600))]);
   }
 
   private go: () => void = () => undefined;
@@ -373,8 +375,8 @@ export class Stage {
     return this.curtain.closing;
   }
 
-  /** Everything the place needs is built, so the curtain may open on it. */
-  private there(u: number): boolean {
+  /** Everything the place needs is built. Until then the page shows a still of it. */
+  there(u: number): boolean {
     if (u < 0.42) return true;
     return this.inside && (u < 2.5 || u >= 3.5 || this.pass !== null);
   }
@@ -405,6 +407,7 @@ export class Stage {
     }
   }
   private last = 0;
+  private able = true;
 
   /** Stands at an hour at once, with nothing left over from the way there. */
   private arrive(u: number): void {
@@ -499,6 +502,11 @@ export class Stage {
     this.adapt(dt);
     this.time += dt;
     // the scroll asks, the train answers with a little mass
+    const able = this.there(this.target);
+    if (able && !this.able) this.arrive(this.target);
+    this.able = able;
+    // nobody sees this frame, and what is being built needs the time
+    if (!able && this.introT >= 1 && !this.curtain.out) return;
     if (still) this.u = Math.round(this.target);
     else {
       this.veil(dt);

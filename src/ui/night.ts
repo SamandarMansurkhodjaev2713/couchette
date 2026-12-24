@@ -52,7 +52,7 @@ function prices(): void {
           return `<td class="mine">${copy.mine.yours}</td>`;
         return `<td class="${open ? '' : 'gone'}">${open ? euro(price(d, k), lang) : copy.pass.full}</td>`;
       }).join('');
-      return `<tr><th scope="row"><a href="booking/?night=${iso(d)}">${brief(d, lang)}</a></th>${cells}</tr>`;
+      return `<tr><th scope="row"><a href="${new URL(`booking/?night=${iso(d)}`, document.baseURI).href}">${brief(d, lang)}</a></th>${cells}</tr>`;
     })
     .join('');
 }
@@ -119,6 +119,9 @@ export function night(): void {
   let stage: Stage | null = null;
   let now = -1;
   let lampOn = false;
+  /** the scene has what this minute needs, so it may be seen */
+  let drawn = false;
+  let waiting = false;
   prices();
   greet();
 
@@ -187,8 +190,16 @@ export function night(): void {
     // far enough into the stop for its paper to be up
     const top = i === 0 ? 0 : s.offsetTop + Math.max(0, (s.offsetHeight - innerHeight) * 0.52);
     const go = (behavior: ScrollBehavior): void => scrollTo({ top, behavior });
-    const far = Math.abs(top - scrollY) > rule.h * 1.5;
-    if (at === 'once' || calm.matches || (far && !stage)) go('instant');
+    const way = Math.abs(top - scrollY);
+    const far = way > rule.h * 1.5;
+    if (way < 4 && at === 'ride' && !calm.matches)
+      // here already: the board only gives a nod
+      slips[i]?.animate(
+        [{ translate: '0' }, { translate: '0 -9px', easing: 'ease-in' }, { translate: '0' }],
+        260,
+      );
+    // a place that is not built yet has only its still, and there is no way to roll to a still
+    if (at === 'once' || calm.matches || !stage?.there(i)) go('instant');
     else if (!far) go('smooth');
     else {
       bound = i;
@@ -251,7 +262,7 @@ export function night(): void {
       // the steamed pane has the whole screen first: it carries words of its own; the pass and the sea get
       // a glance; with nothing moving there is nothing to wait for
       const early =
-        !!stage &&
+        drawn &&
         !calm.matches &&
         (i === 1
           ? u >= 0.64 && u <= 1 && scrollY < (rule.tops[1] ?? 0) + rule.h * 0.28
@@ -299,6 +310,16 @@ export function night(): void {
     left = scrollY;
     const u = reading(rule);
     const e = u < 5 ? 0 : later();
+    // Whoever is faster than the scene sees a still of the stop, never another place under this clock.
+    const there = !!stage?.there(u);
+    const waits = !!stage && !there;
+    if (there !== drawn || waits !== waiting) {
+      drawn = there;
+      waiting = waits;
+      document.documentElement.classList.toggle('waits', waits);
+      if (waits) still(Math.max(1, Math.round(u)));
+      shown = -1;
+    }
     if (stage) {
       stage.later = e;
       stage.floor = rule.floor;
@@ -311,7 +332,7 @@ export function night(): void {
     if (j !== now) {
       document.documentElement.dataset.stop = String(j);
       // no scene yet, or none at all: the stills keep up with the page
-      if (!stage && (j || now > 0)) still(j);
+      if (!drawn && (j || now > 0)) still(stage ? Math.max(1, j) : j);
       links.forEach((a, i) => {
         a.classList.toggle('past', i < j);
         if (i === j) a.setAttribute('aria-current', 'step');
@@ -345,7 +366,7 @@ export function night(): void {
   const learned = new Set((load('hands') ?? '').split(','));
   let said = '';
   const advise = (u: number): void => {
-    const at = stage && bound < 0 && Math.abs(u - Math.round(u)) < 0.36 ? Math.round(u) : 0;
+    const at = drawn && bound < 0 && Math.abs(u - Math.round(u)) < 0.36 ? Math.round(u) : 0;
     let say = '';
     if ((at === 1 || at === 4) && !learned.has('wipe')) say = 'wipe';
     else if ((at === 1 || at === 2) && !learned.has('lamp') && !lampOn) say = 'lamp';
@@ -488,7 +509,7 @@ export function night(): void {
     1 - (e.clientY / rule.view) * 2,
   ];
   const hand = (e: PointerEvent): void => {
-    if (!stage) return;
+    if (!stage || !drawn) return point('');
     const [x, y] = aim(e);
     if (e.pointerType === 'mouse') stage.point(x, y);
     const free = !(e.target as Element).closest?.('.slip, .ledge, .tail, .top, dialog');
@@ -513,7 +534,7 @@ export function night(): void {
   addEventListener('pointerup', (e) => {
     const from = press;
     press = null;
-    if (!stage || !from || e.timeStamp - from.timeStamp > 600) return;
+    if (!stage || !drawn || !from || e.timeStamp - from.timeStamp > 600) return;
     if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 12) return;
     if ((e.target as Element).closest?.('.slip, .ledge, .tail, .top, dialog')) return;
     const berth = stage.across(...aim(e));
@@ -648,14 +669,29 @@ export function night(): void {
         }, 350);
     };
     addEventListener('resize', resized);
-    void s.rest.then(() => {
-      if (gone) return;
-      root.classList.add('whole');
-      nudge();
-    });
+    void s.rest.then(
+      () => {
+        if (gone) return;
+        root.classList.add('whole');
+        nudge();
+      },
+      // a file that never comes: the stops that need it stay with their stills
+      () => undefined,
+    );
   };
   // the next picture waits behind the first one, in case the visitor is faster than the scene
-  addEventListener('load', () => stage ?? frame(1));
+  addEventListener('load', () => {
+    frame(1);
+    // still waiting: the pictures of the whole night come ahead, one after another
+    const rest = (i: number): void => {
+      if (document.documentElement.classList.contains('whole') || i >= STILLS.length) return;
+      void frame(i)
+        .decode()
+        .catch(() => undefined)
+        .then(() => rest(i + 1));
+    };
+    setTimeout(() => rest(2), 2500);
+  });
   // three.js waits until the first picture and the text are on screen
   const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 60));
   requestAnimationFrame(() => idle(() => void start().catch(giveUp)));

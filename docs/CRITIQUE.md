@@ -198,6 +198,8 @@ The site was handed to people who had never seen it, and to a script that presse
 - People pressed the three lit windows of the other train and nothing happened. The windows are the choice.
 - Back from the counter led to a stop visited long before, because its name was still in the address. Every entry of the history keeps its own place, and a stop leaves no name behind.
 - Whoever scrolled before the scene was built saw the engine at 21:03 and a clock at 22:30. The picture of each stop is there ahead of the scene and follows the clock; after ten seconds nobody waits for the scene any more.
+- The same fault a second later: the valley was there, the compartment was not yet, and a fast visitor saw the letters in the snow under a clock at 05:50. A stop whose place is not built is shown as its still, and the scene comes in on the right minute.
+- The other language has another address, and files named relative to the old one were then looked for outside the site. Every address is written out in full, and going back from English to Russian turns the board as well.
 - Between daybreak and the sea a whole screen passed without a word. The paper comes up after half of that.
 - The first picture stood still. It comes to rest while the scene is on its way, and ends exactly where the scene begins.
 - The heading about dinner stuck out of its card between 1400 and 1500 pixels; small print on the sill and in the cards was small on a large window. It grows with the window now.
