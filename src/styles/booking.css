@@ -72,13 +72,16 @@
   box-shadow: inset 0 0 0 3px #8c1a0c;
 }
 .error {
-  margin-top: 6px;
+  margin-top: 12px;
   color: #7c1407;
   font-weight: 700;
 }
 .error:empty,
 .full:empty {
   display: none;
+}
+.why {
+  font-weight: 640;
 }
 .error-pay {
   margin: 0;

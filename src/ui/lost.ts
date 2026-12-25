@@ -19,6 +19,7 @@ export async function lost(): Promise<void> {
   fit();
   addEventListener('resize', fit);
   await s.loadFirst();
+  s.depart();
   await s.rest;
   s.u = s.target = 1;
   let last = performance.now();

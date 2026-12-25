@@ -105,7 +105,7 @@ test('the lit window, the ticket and the form agree', async ({ page }) => {
   await goto(page, 2);
   await expect(page.locator('#stop-2 .slip')).toBeInViewport({ ratio: 0.95 });
   await page.locator('[name=pick][value=two]').check({ force: true });
-  await expect(page.locator('[data-ticket-kind]')).toHaveText('Sleeper for two');
+  await expect(page.locator('[data-ticket-kind]')).toHaveText('Sleeper');
   await page.locator('[data-ticket]').click();
   await expect(page.locator('[name=kind][value=two]')).toBeChecked();
 });
@@ -746,4 +746,94 @@ test('turning the screen over keeps the minute of the night', async ({ page }) =
   await page.waitForTimeout(700);
   await expect(page.locator('html')).toHaveAttribute('data-stop', '3');
   await expect(page.locator('[data-stage]')).toHaveCount(1);
+});
+
+test('a lost page keeps its way back after a ticket has been bought', async ({ page }) => {
+  await page.goto('./booking/');
+  await pay(page);
+  await page.goto('./nowhere/');
+  await expect(page.locator('.lost .punch')).toBeVisible();
+  await expect(page.locator('.lost h1 + p')).toBeVisible();
+});
+
+test('a night without room says so under its date and names no price', async ({ page }) => {
+  await page.goto('./booking/');
+  // the next nights always have a sold-out one among them
+  for (let i = 1; i < 60; i++) {
+    const day = new Date();
+    day.setDate(day.getDate() + i);
+    const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    await page.locator('#date').fill(iso);
+    if (await page.locator('[data-pay]').isDisabled()) break;
+  }
+  await expect(page.locator('[data-pay]')).toBeDisabled();
+  await expect(page.locator('.when + .full p')).not.toBeEmpty();
+  await expect(page.locator('[data-why]')).toBeVisible();
+  await expect(page.locator('[data-sum]')).toBeHidden();
+  await expect(page.locator('[data-pay-text]')).not.toContainText('€');
+  await page.locator('.full button').click();
+  await expect(page.locator('[data-pay]')).toBeEnabled();
+  await expect(page.locator('[data-why]')).toBeHidden();
+});
+
+test('an allergy reaches the ticket, a slip in the address is called a slip', async ({ page }) => {
+  await page.goto('./ru/booking/');
+  await page.locator('#food').fill('орехи');
+  await page.locator('#name').fill('Анна');
+  await page.locator('[data-pay]').click();
+  const empty = await page.locator('#email-error').textContent();
+  await page.locator('#email').fill('anna@');
+  await page.locator('[data-pay]').click();
+  await expect(page.locator('#email-error')).not.toBeEmpty();
+  await expect(page.locator('#email-error')).not.toHaveText(empty ?? '');
+  await page.locator('#email').fill('anna@example.com');
+  await page.locator('[data-pay]').click();
+  await expect(page.locator('[data-printed]')).toContainText('орехи');
+});
+
+test('nothing on the sill or in the table of nights is cut', async ({ page }) => {
+  for (const width of [320, 360, 390, 761, 1024, 1512]) {
+    await page.setViewportSize({ width, height: width < 700 ? 720 : 830 });
+    for (const kind of ['seat', 'four', 'two']) {
+      await page.goto(`./ru/route/?kind=${kind}`);
+      const cut = await page.locator('.ticket-paper').evaluate((paper) => {
+        const r = document.createRange();
+        const right = paper.getBoundingClientRect().right;
+        return [...paper.querySelectorAll('b, .ticket-row > span')].some((e) => {
+          r.selectNodeContents(e);
+          return r.getBoundingClientRect().right > right - 4;
+        });
+      });
+      expect(cut, `${width}, ${kind}`).toBe(false);
+    }
+    await page.goto('./ru/');
+    const over = await page.locator('.sheet').evaluate((s) => {
+      const pad = parseFloat(getComputedStyle(s).paddingRight);
+      const t = s.querySelector('table') as HTMLElement;
+      return t.getBoundingClientRect().right - (s.getBoundingClientRect().right - pad);
+    });
+    expect(over, `table at ${width}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the lamp is offered only where it lights something', async ({ page }) => {
+  await page.goto('./');
+  const lamp = page.locator('[data-lamp]');
+  await expect(lamp).toBeHidden();
+  await goto(page, 1);
+  await expect(lamp).toBeVisible();
+  await expect(lamp).toBeEnabled();
+  await goto(page, 5);
+  await expect(lamp).toBeHidden();
+});
+
+test('the train is under way before there is a scene', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone begins with the whole name');
+  await page.route(/\/models\//, () => undefined);
+  await page.goto('./');
+  const film = page.locator('[data-film]');
+  test.skip(!(await page.locator('html.arriving').count()), 'no intro on this machine');
+  await expect(film).toHaveClass(/on/);
+  await page.waitForTimeout(900);
+  expect(await film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
 });

@@ -78,6 +78,28 @@
     transform: scale(1.5);
   }
 }
+.lamp,
+.clock,
+.clock > span {
+  transition:
+    transform 0.36s var(--slide),
+    opacity 0.2s,
+    visibility 0.2s;
+}
+/* outside the compartment there is nothing to light: the switch goes in and the clock takes its place */
+.idle .lamp {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(-40px) rotate(-90deg);
+}
+.idle .clock {
+  cursor: default;
+  transform: translate(-72px, 12px);
+}
+.idle .clock > span {
+  visibility: hidden;
+  opacity: 0;
+}
 .clock {
   cursor: pointer;
   display: grid;

@@ -61,6 +61,7 @@ export function booking(): void {
   const people = $<HTMLSelectElement>('#people');
   const name = $<HTMLInputElement>('#name');
   const email = $<HTMLInputElement>('#email');
+  const food = $<HTMLInputElement>('#food');
   const pay = $<HTMLButtonElement>('[data-pay]');
   const payText = $('[data-pay-text]');
   const payError = $('[data-pay-error]');
@@ -70,12 +71,13 @@ export function booking(): void {
 
   // what has been filled in waits for whoever looks something up and comes back
   const DRAFT = 'draft';
-  const [w, n, address] = (tab(DRAFT) ?? '').split('\n');
+  const [w, n, address, diet] = (tab(DRAFT) ?? '').split('\n');
   if (w) way.value = w;
   if (n) people.value = n;
   if (address) email.value = address;
+  if (diet) food.value = diet;
   form.addEventListener('input', () =>
-    tab(DRAFT, [way.value, people.value, email.value].join('\n')),
+    tab(DRAFT, [way.value, people.value, email.value, food.value].join('\n')),
   );
   date.min = iso(today());
   date.max = iso(plus(today(), HORIZON));
@@ -86,6 +88,12 @@ export function booking(): void {
     const input = document.getElementById(id);
     if (text) input?.setAttribute('aria-invalid', 'true');
     else input?.removeAttribute('aria-invalid');
+  };
+
+  /** An empty line and a wrong one are two different mistakes. */
+  const letterbox = (): string => {
+    const e = email.value.trim();
+    return !e ? t.err.email : /^\S+@\S+\.\S{2,}$/.test(e) ? '' : t.err.mail;
   };
 
   const draw = (): void => {
@@ -132,6 +140,11 @@ export function booking(): void {
         return `<label class="place${off ? ' off' : ''}"><input type="checkbox" value="${i}"${off || kind === 'two' ? ' disabled' : ''}${pick.includes(i) ? ' checked' : ''}><span>${b}${off ? ` <i>${t.taken}</i>` : ''}</span></label>`;
       })
       .join('');
+    // the reason stands under the date and once more at the button that does not press; no price is named
+    const why = $('[data-why]');
+    why.textContent = full.querySelector('p')?.textContent ?? '';
+    why.hidden = fits;
+    $('[data-sum]').hidden = !fits;
     $('[data-places-set]').hidden = !fits;
     const one = price(day, kind);
     total = kind === 'two' ? one : one * party;
@@ -183,7 +196,8 @@ export function booking(): void {
     draw();
     // what was wrong stays wrong in the other language
     for (const id of ['date', 'name', 'email', 'places'] as const)
-      if ($(`#${id}-error`).textContent) $(`#${id}-error`).textContent = t.err[id];
+      if ($(`#${id}-error`).textContent)
+        $(`#${id}-error`).textContent = id === 'email' ? letterbox() : t.err[id];
     if (!done.hidden) print();
     head();
   });
@@ -204,6 +218,7 @@ export function booking(): void {
     row('p', a);
     row('p', b);
     row('p', `${t.done.wagon}. ${pick.map((i) => copy.kinds[kind].berths[i] ?? '').join('. ')}`);
+    if (food.value.trim()) row('p', `${t.done.food}: ${food.value.trim()}`);
     row('strong', euro(total, lang));
     row('em', t.done.valid);
   };
@@ -219,7 +234,7 @@ export function booking(): void {
     if (!d || !onSale(d)) bad.push(['date', t.err.date]);
     if (pick.length < need) bad.push(['places', t.err.places]);
     if (!name.value.trim()) bad.push(['name', t.err.name]);
-    if (!/^\S+@\S+\.\S{2,}$/.test(email.value.trim())) bad.push(['email', t.err.email]);
+    if (letterbox()) bad.push(['email', letterbox()]);
     for (const id of ['date', 'places', 'name', 'email'])
       fail(id, bad.find((b) => b[0] === id)?.[1] ?? '');
     const first = bad[0];
@@ -252,6 +267,7 @@ export function booking(): void {
           name: name.value.trim(),
           back: way.value === 'tz',
           people: Number(people.value),
+          food: food.value.trim(),
         });
         rails.printed();
         show();
@@ -283,6 +299,7 @@ export function booking(): void {
     way.value = m.back ? 'tz' : 'zt';
     people.value = String(m.people);
     name.value = m.name;
+    food.value = m.food ?? '';
     pick = m.berths;
     choose({ kind: m.kind, day: m.day, name: m.name });
     show();

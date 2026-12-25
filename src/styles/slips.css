@@ -75,10 +75,10 @@ html:not(.js) .scene {
   position: relative;
   display: inline-block;
 }
-.arriving .tick {
+.arriving .tick:not(.ticked) {
   color: transparent;
 }
-.arriving .tick::before {
+.arriving .tick:not(.ticked)::before {
   content: attr(data-was);
   position: absolute;
   inset: 0;
@@ -96,7 +96,7 @@ html:not(.js) .scene {
 .clock .tick::after {
   background: var(--lacquer);
 }
-.arriving .clock .tick::before {
+.arriving .clock .tick:not(.ticked)::before {
   color: var(--enamel);
 }
 /* until then the clock on the sill counts the seconds; the sign is enamel and does not blink */
@@ -108,7 +108,7 @@ html:not(.js) .scene {
     opacity: 0.12;
   }
 }
-.live:not(.arriving) .ticked::after {
+.ticked::after {
   animation: tick 0.24s cubic-bezier(0.5, 0, 0.9, 0.6);
 }
 @keyframes tick {
@@ -127,7 +127,7 @@ html:not(.js) .scene {
   font-weight: 560;
 }
 /* the reservation card in its slot under the names of the towns */
-.booked .plate p:not(.berth) {
+.booked .is-home .plate p:not(.berth) {
   display: none;
 }
 .plate .berth:not([hidden]) {
@@ -560,7 +560,7 @@ html:not(.js) .scene {
   .plate h1 .run {
     gap: 0.3em;
   }
-  .plate p:not(.berth) {
+  .is-home .plate p:not(.berth) {
     display: none;
   }
   .plate .berth:not([hidden]) {

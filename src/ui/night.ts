@@ -79,7 +79,9 @@ const STILLS = ['valley', 'berth', 'twin', 'pass', 'dawn', 'sea'] as const;
 const got = new Map<string, HTMLImageElement>();
 /** One frame of the night, taken from the scene itself. Asked for early, it is there when it is needed. */
 function frame(i: number): HTMLImageElement {
-  const name = `${STILLS[i] ?? 'valley'}${innerWidth / innerHeight <= 0.8 ? '-tall' : ''}`;
+  // the word somebody left on the pane is in the language of the page
+  const word = i === 1 && lang === 'ru' ? '-ru' : '';
+  const name = `${STILLS[i] ?? 'valley'}${word}${innerWidth / innerHeight <= 0.8 ? '-tall' : ''}`;
   let img = got.get(name);
   if (!img) {
     const from = new URL(document.documentElement.dataset.root ?? './', document.baseURI);
@@ -115,7 +117,7 @@ export function night(): void {
   const train = $('.line-way');
   const narrow = matchMedia('(max-width: 760px)');
   const clock = $('[data-clock]');
-  const lampButton = $('[data-lamp]');
+  const lampButton = $<HTMLButtonElement>('[data-lamp]');
   let canvas = $<HTMLCanvasElement>('[data-stage]');
   let stage: Stage | null = null;
   let now = -1;
@@ -332,6 +334,11 @@ export function night(): void {
     const j = Math.round(u);
     if (j !== now) {
       document.documentElement.dataset.stop = String(j);
+      // the switch is there where the lamp has a compartment to light
+      const idle = j === 0 || j === 3 || j === 5;
+      if (idle && document.activeElement === lampButton) $('h1').focus({ preventScroll: true });
+      lampButton.disabled = idle;
+      $('.ledge-lamp').classList.toggle('idle', idle);
       // no scene yet, or none at all: the stills keep up with the page
       if (!drawn && (j || now > 0)) still(stage ? Math.max(1, j) : j);
       links.forEach((a, i) => {
@@ -349,6 +356,7 @@ export function night(): void {
       (lampOn ? lampButton.dataset.on : lampButton.dataset.off) ?? '';
   };
   const setLamp = (on: boolean): void => {
+    if (lampButton.disabled) return;
     lampOn = on;
     lampButton.setAttribute('aria-pressed', String(on));
     lampText();
@@ -419,6 +427,7 @@ export function night(): void {
   );
   onSpeak(() => {
     if (stage) stage.word = copy.wipe;
+    if (shows === 1 && !drawn) still(1);
     prices();
     greet();
     lampText();
@@ -592,6 +601,30 @@ export function night(): void {
     };
     again();
   };
+  const film = $<HTMLVideoElement>('[data-film]');
+  const strike = (): void => $$('.tick').forEach((e) => e.classList.add('ticked'));
+  /** Sets the train going before there is a scene to run it in. A phone has the whole name instead. */
+  const roll = (): void => {
+    if (!document.documentElement.classList.contains('arriving') || upright()) return;
+    // on a slow line the scene itself comes first
+    const line = (navigator as { connection?: { effectiveType?: string; saveData?: boolean } })
+      .connection;
+    if (line?.saveData || /2g|3g/.test(line?.effectiveType ?? '')) return;
+    $$<HTMLSourceElement>('source', film).forEach((s) => (s.src = s.dataset.src ?? ''));
+    film.muted = true;
+    film.addEventListener(
+      'playing',
+      () => {
+        film.classList.add('on');
+        // the minute turns when the pull can be seen
+        setTimeout(strike, 500);
+      },
+      { once: true },
+    );
+    film.load();
+    // a browser that saves power keeps its still picture
+    void film.play().catch(() => undefined);
+  };
   const start = async (): Promise<void> => {
     if (!chip()) return giveUp();
     const tall = upright();
@@ -641,13 +674,17 @@ export function night(): void {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (gone) return;
+        // the film is already under way: the scene goes on from the same metre of track
+        const under = fresh && film.classList.contains('on');
+        if (under) s.depart(film.currentTime);
         root.classList.remove('flat');
         root.classList.add('live');
         setTimeout(
           () => {
-            s.depart();
+            film.pause();
+            if (!under) s.depart();
             if (fresh) {
-              $$('.tick').forEach((e) => e.classList.add('ticked'));
+              strike();
               const snow = $('.flurry');
               snow.classList.add('leaving');
               setTimeout(() => snow.classList.remove('leaving'), 1500);
@@ -701,6 +738,7 @@ export function night(): void {
     setTimeout(() => rest(2), 2500);
   });
   // three.js waits until the first picture and the text are on screen
+  roll();
   const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 60));
   requestAnimationFrame(() => idle(() => void start().catch(giveUp)));
   // a slow line: after ten seconds the night goes on with its stills, and the scene joins when it is there

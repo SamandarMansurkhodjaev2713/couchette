@@ -1,6 +1,6 @@
 import { rails } from '../audio/rails';
 import { choice, fromAddress, watch, type Choice } from '../state/choice';
-import { euro, brief, price } from '../state/nights';
+import { euro, brief, free, price } from '../state/nights';
 import { load, save } from '../state/store';
 import { onTicket, ticket, type Ticket } from '../state/ticket';
 import { $, $$, calm, copy, lang, onSpeak } from './dom';
@@ -123,9 +123,10 @@ function sill(): void {
       return;
     }
     $('[data-ticket-name]', t).textContent = c.name.trim() || copy.ticket.cta;
-    $('[data-ticket-kind]', t).textContent = copy.kinds[c.kind].name;
+    const k = copy.kinds[c.kind];
+    $('[data-ticket-kind]', t).textContent = k.short ?? k.name;
     $('[data-ticket-price]', t).textContent =
-      `${brief(c.day, lang, false)}, ${euro(price(c.day, c.kind), lang)}`;
+      `${brief(c.day, lang, false)}, ${free(c.day, c.kind) ? euro(price(c.day, c.kind), lang) : copy.pass.full}`;
   };
   watch(write);
   onSpeak(() => write(choice()));

@@ -50,6 +50,9 @@
   .clock > span {
     display: none;
   }
+  .idle .clock {
+    transform: translateX(-31px);
+  }
   .line {
     position: absolute;
     inset: -5px 0 auto;
@@ -375,11 +378,36 @@
   .nights {
     font-size: 15px;
   }
+  .nights th,
+  .nights td {
+    padding-right: 6px;
+  }
+  /* two short lines rather than a word cut in half */
+  .nights .gone {
+    white-space: normal;
+    line-height: 1.05;
+    width: 3em;
+  }
   .brand {
     padding-inline: 11px;
     font-size: 21px;
   }
   .top .tab {
     padding-inline: 10px;
+  }
+}
+@media (max-width: 340px) {
+  .arrive h2 {
+    font-size: 30px;
+  }
+  .sheet {
+    padding-inline: 14px;
+  }
+  .nights {
+    font-size: 14.5px;
+  }
+  .nights th,
+  .nights td {
+    padding-right: 4px;
   }
 }

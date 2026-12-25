@@ -78,6 +78,7 @@ export interface Copy {
     places: string;
     name: string;
     email: string;
+    food: string;
     breakfast: string;
     included: string;
     notIncluded: string;
@@ -88,7 +89,15 @@ export interface Copy {
     take: string;
     controls: string;
     decline: string;
-    err: { date: string; places: string; name: string; email: string; pay: string; two: string };
+    err: {
+      date: string;
+      places: string;
+      name: string;
+      email: string;
+      mail: string;
+      pay: string;
+      two: string;
+    };
     done: {
       title: string;
       note: string;
@@ -97,6 +106,7 @@ export interface Copy {
       again: string;
       home: string;
       wagon: string;
+      food: string;
     };
     nojs: string;
   };

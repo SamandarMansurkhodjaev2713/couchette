@@ -15,8 +15,14 @@ export const root = (): string =>
 
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-export const model = async (name: string): Promise<Group> =>
-  (await gltf.loadAsync(`${root()}models/${name}.glb`)).scene;
+/** The file is asked for at once and unpacked when there is time for it. */
+export async function model(name: string, ready?: () => Promise<void>): Promise<Group> {
+  const got = await fetch(`${root()}models/${name}.glb`);
+  if (!got.ok) throw new Error(`${name}: ${got.status}`);
+  const bytes = await got.arrayBuffer();
+  await ready?.();
+  return (await gltf.parseAsync(bytes, '')).scene;
+}
 
 /** Pictures are unpacked away from the main thread; the upload itself is then a plain copy. */
 export async function picture(

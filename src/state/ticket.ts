@@ -11,6 +11,8 @@ export interface Ticket {
   /** from Trieste to Zürich */
   back: boolean;
   people: number;
+  /** what the kitchen has to know */
+  food?: string;
 }
 
 function read(): Ticket | null {

@@ -9,7 +9,7 @@ mkdirSync('public/textures', { recursive: true });
 const report = (f) => console.log(f, Math.round(statSync(f).size / 1024) + ' KB');
 
 // Float UVs, because no texture transform survives on our own materials; everything else quantised.
-const glb = (from, to, simplify) => {
+const glb = (from, to, simplify, far) => {
   if (!existsSync(W + from)) return console.log('skip', from);
   const out = `public/models/${to}`;
   const args = [
@@ -28,12 +28,19 @@ const glb = (from, to, simplify) => {
     '10',
   ];
   if (simplify) args.push('-si', String(simplify), '-slb');
+  // only ever seen from forty metres: three millimetres are fine enough, and nothing on it has a picture
+  if (far) {
+    args[args.indexOf('-vp') + 1] = '13';
+    args[args.indexOf('-vn') + 1] = '8';
+    args.splice(args.indexOf('-kv'), 2);
+    args.push('-se', '0.0008');
+  }
   execFileSync('node_modules/.bin/gltfpack', args, { stdio: 'inherit' });
   report(out);
 };
 glb('interior-wide.glb', 'room-wide.glb');
 glb('interior-tall.glb', 'room-tall.glb');
-glb('train.glb', 'train.glb');
+glb('train.glb', 'train.glb', 0.6, true);
 glb('twin.glb', 'twin.glb', 0.5);
 
 const webp = async (from, to, width, opt) => {

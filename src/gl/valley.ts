@@ -361,6 +361,9 @@ const UNIT = 122;
 const TALL_SPAN = [545, 1240] as const;
 const WIDE_SPAN = [1345, 640] as const;
 
+/** where the front of the engine waits at the edge of the word, metres along the line */
+const START = 1010;
+
 /** 21:04. A snowed-in valley where the line itself writes the name. */
 export class Valley {
   readonly scene = new Scene();
@@ -382,6 +385,7 @@ export class Valley {
   private readonly look = new Vector3();
   private readonly aim = new Vector3();
   private from = 0;
+  private laid: ((p: Path, s: number) => number) | null = null;
   /** where the front of the engine stood when it was let go */
   private s0 = 0;
 
@@ -397,13 +401,26 @@ export class Valley {
     this.train = new Consist(parts);
     this.scene.add(this.train.group);
     this.u = outsideUniforms(this.train, 1.6);
-    this.s = tall ? 640 : 1010;
+    this.s = tall ? 640 : START;
   }
 
   static *build(parts: TrainParts, tall: boolean, few: boolean): Job<Valley> {
     const v = new Valley(parts, tall);
     yield* v.raise(few);
     return v;
+  }
+
+  /** One step along the line; the engine gathers speed and slows down for the bends. */
+  private roll(dt: number): void {
+    const line = this.lines[this.row] ?? (this.lines[0] as Path);
+    const limit = this.tall ? 11 : (this.speeds[Math.max(0, Math.round((this.s - 60) / 4))] ?? 10);
+    this.age += dt;
+    this.v += clamp(limit - this.v, -0.6 * dt, (this.age < 4 ? 1.5 : 0.45) * dt);
+    this.s += this.v * dt;
+    if (this.s > line.length + Consist.length) {
+      this.s = 0;
+      this.row = (this.row + 1) % this.lines.length;
+    }
   }
 
   /** Where on the written word a metre of track lies, 0 at the first letter and 1 at the last. */
@@ -450,11 +467,18 @@ export class Valley {
     };
   }
 
-  /** Stands the train still at the end of a line that is not finished yet. */
-  arrive(): void {
+  /**
+   * Puts the train at the end of a line that is not finished yet. It leaves at once: the film that stands
+   * in for the scene shows the same departure, and the scene takes over at the second the film has reached.
+   */
+  arrive(at = 0): void {
     this.age = 0;
     this.v = 0;
-    this.s0 = this.s;
+    this.s = this.s0 = this.tall ? 640 : START;
+    const beat = 1 / 120;
+    for (let i = Math.round(at / beat); i > 0; i--) this.roll(beat);
+    this.from = Math.max(0, this.laid?.(this.lines[0] as Path, this.s) ?? 0) + 0.03;
+    if (this.village) this.village.u.uClock.value = at;
     this.u.uWrite.value = this.from;
     this.u.uKeep.value = this.tall ? 1 : 0;
   }
@@ -545,7 +569,7 @@ export class Valley {
     ground.receiveShadow = ground.castShadow = true;
     yield;
     const pen = this.pen();
-    this.from = Math.max(0, pen(this.lines[0] as Path, this.s)) + 0.012;
+    this.laid = pen;
     yield;
     this.scene.add(ground, yield* track(all, 1.6, this.u, pen));
     yield;
@@ -644,27 +668,25 @@ export class Valley {
 
   /** intro 0..1 pulls back from the engine while the word is laid; dive 0..1 goes down to a lit window. */
   update(dt: number, intro: number, dive: number, still: boolean): void {
-    this.age += dt;
+    if (still) this.age += dt;
+    else this.roll(dt);
     if (this.village && !still) this.village.u.uClock.value += dt;
     sheen.value = 0.5;
     this.u.uWrite.value =
       intro >= 1 ? 1e3 : lerp(this.tall ? 0 : this.from, 1.2, step3(0.04, 0.9, intro));
     const line = this.lines[this.row] ?? (this.lines[0] as Path);
-    const limit = this.tall ? 11 : (this.speeds[Math.max(0, Math.round((this.s - 60) / 4))] ?? 10);
-    if (!still) {
-      this.v += clamp(limit - this.v, -0.6 * dt, (this.age < 4 ? 1.5 : 0.45) * dt);
-      this.s += this.v * dt;
-      if (this.s > line.length + Consist.length) {
-        this.s = 0;
-        this.row = (this.row + 1) % this.lines.length;
-      }
-    }
     this.train.place(line, this.s, 1.6, this.age < 6 ? this.s - this.s0 : 1e3);
     const h = this.train.head;
     this.u.uHeadP.value.set(h.x, 2.6, h.z);
     this.u.uHeadD.value.set(Math.cos(h.a), -Math.sin(h.a));
 
     const cam = this.camera;
+    // The film is cropped to the window; the scene begins with the same crop and lets go of it on the way.
+    const crop = this.tall ? 1 : lerp(1, Math.max(1, cam.aspect / (16 / 9)), 1 - intro);
+    if (Math.abs(cam.zoom - crop) > 1e-4) {
+      cam.zoom = crop;
+      cam.updateProjectionMatrix();
+    }
     const half = Math.tan((cam.fov * Math.PI) / 360);
     const [wide, full] = this.tall ? TALL_SPAN : WIDE_SPAN;
     // a tablet held upright has more width than the word needs: it comes nearer, and the word stands higher

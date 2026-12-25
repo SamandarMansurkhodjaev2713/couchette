@@ -182,7 +182,8 @@ export class Stage {
         minFilter: mips ? LinearMipmapLinearFilter : LinearFilter,
         magFilter: LinearFilter,
       });
-    this.out = rt(true, o.few ? 2 : 4, true);
+    // always behind steamed or wet glass: two samples an edge are as good as four there
+    this.out = rt(true, 2, true);
     this.ref = rt(false, 0, true);
     this.main = rt(true, 2, true);
     this.win = o.tall ? new Vector4(0.36, 1.2, 2.16, 0.09) : new Vector4(0.8, 1.2, 2.08, 0.09);
@@ -203,22 +204,24 @@ export class Stage {
     if (this.introT < 1) valley.arrive();
     valley.update(0, step3(0.1, 1, this.introT), 0, true);
     await this.warm(valley.scene, valley.camera);
-    this.rest = this.loadRest(parts);
+    // the first live picture does not share the line with the rest of the night
+    this.rest = this.left.then(() => this.loadRest(parts));
     // a file that never comes costs its own stops their scene, never the valley
-    const settled = this.rest.catch(() => undefined);
-    // on a quick line everything is ready before the train moves; on a slow one it leaves on time
-    // and the rest of the night is prepared after it has arrived in the picture
-    if (this.introT < 1) await Promise.race([settled, new Promise((ok) => setTimeout(ok, 600))]);
+    this.rest.catch(() => undefined);
   }
 
   private go: () => void = () => undefined;
   private readonly gone = new Promise<void>((ok) => (this.go = ok));
 
   /** The signal is green: from here on the arrival runs. */
-  depart(): void {
+  depart(at = 0): void {
+    if (this.introT <= 0) this.valley?.arrive(at);
     this.moving = true;
+    this.begin();
   }
   private moving = false;
+  private begin: () => void = () => undefined;
+  private readonly left = new Promise<void>((ok) => (this.begin = ok));
 
   rest: Promise<void> = Promise.resolve();
 
@@ -226,16 +229,17 @@ export class Stage {
     const { tall, few } = this.o;
     const n = tall ? 'tall' : 'wide';
     const [room, bake, cloth, bed, map, lit, form, twin, twinBake] = await Promise.all([
-      model(`room-${n}`),
+      model(`room-${n}`, this.breath),
       picture(`${n}-room`, false),
       picture(`${n}-curtain`, false),
       picture(`${n}-bed`, false),
       picture(few ? 'passing-s' : 'passing', true, true),
       picture('passing-lit', false, true),
       picture(few ? 'passing-form-s' : 'passing-form', 'raw', true),
-      model('twin'),
+      model('twin', this.breath),
       picture('twin', false),
     ]);
+    await this.breath();
     if (this.dead) return;
     const bulb = tall ? new Vector3(-0.48, 1.95, 0.14) : new Vector3(-0.905, 2.02, 0.145);
     const shared = this.land.u;
@@ -1011,8 +1015,8 @@ export class Stage {
     if (this.cost > this.beat * 1.2 + 0.4) {
       this.roof = Math.max(low, q * 0.96);
       q = Math.max(low, q * 0.92);
-    } else if (this.late > 0.05 && q > 0.8) {
-      // the average still looks well while every fifteenth frame is dropped, and the eye sees those
+    } else if (this.late > 0.025 && q > 0.8) {
+      // the average still looks well while every thirtieth frame is dropped, and the eye sees those
       this.roof = q * 0.96;
       q *= 0.94;
     } else if (this.cost < this.beat * 1.05 + 0.2 && this.late < 0.01 && this.since > 6)

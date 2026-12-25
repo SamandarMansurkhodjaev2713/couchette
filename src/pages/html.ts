@@ -12,6 +12,8 @@ export const PATHS: Record<PageId, string> = {
   booking: 'booking/',
   missing: '404.html',
 };
+/** Messengers fetch the picture of a link only from a full address. */
+const SITE = 'https://samandarmansurkhodjaev2713.github.io/couchette/';
 const KINDS: Kind[] = ['seat', 'four', 'two'];
 
 /** Everything a page needs to build its links: where the site root is and where its language lives. */
@@ -93,16 +95,16 @@ const home = (c: Ctx): string => {
   const { t } = c;
   const stop = (i: number, body: string): string =>
     `<section class="stop stop-${i}" id="stop-${i}" data-stop="${i}">${body}</section>`;
-  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" loading="lazy"></picture><picture class="still still-first"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/first-tall.webp"><img vite-ignore src="${c.root}stills/first.webp" alt="" loading="lazy"></picture><canvas data-stage></canvas>${FLURRY}</div>
+  return `<div class="scene" aria-hidden="true"><picture class="still"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/valley-tall.webp"><img vite-ignore src="${c.root}stills/valley.webp" alt="" loading="lazy"></picture><picture class="still still-first"><source vite-ignore media="(max-aspect-ratio: 4/5)" srcset="${c.root}stills/first-tall.webp"><img vite-ignore src="${c.root}stills/first.webp" alt="" loading="lazy"></picture><video class="film" data-film muted playsinline preload="none" disablepictureinpicture tabindex="-1"><source vite-ignore data-src="${c.root}stills/leave.webm" type="video/webm"><source vite-ignore data-src="${c.root}stills/leave.mp4" type="video/mp4"></video><canvas data-stage></canvas>${FLURRY}</div>
 <main id="main" class="night">
 ${stop(0, `<div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1><span class="vh">${t.hero.vh} </span><span class="run"><span>${t.hero.a}</span> <time>${clock(t.hero.at)}</time></span> <span class="run"><span>${t.hero.b}</span> <time>${t.hero.bt}</time></span></h1><p>${t.hero.line}</p><p class="berth" data-live data-berth hidden><b></b><span></span></p></div>`)}
 ${stop(1, `<div class="slip card away"><h2>${t.dinner.title}</h2><p><span class="roomy">${t.dinner.dishes} </span>${t.dinner.body}</p><p><a class="line-link" href="${link(c, 'dining')}">${t.dinner.link}</a></p></div>`)}
 ${stop(2, `<div class="slip strip away"><div class="strip-text"><h2>${t.pick.title}</h2><p>${t.pick.body}</p></div>${kinds(c, 'pick')}<p class="strip-more"><span data-live data-kind-line>${t.kinds.four.line}</span></p><p class="vh" role="status" data-live data-kind-status></p></div>`)}
 ${stop(3, `<div class="slip sheet away"><h2>${t.pass.title}</h2><table class="nights"><caption>${t.pass.caption}</caption><thead><tr><th scope="col">${t.pass.night}</th>${KINDS.map((k) => `<th scope="col"><span class="long">${t.kinds[k].name}</span><span class="short">${t.kinds[k].short ?? t.kinds[k].name}</span></th>`).join('')}</tr></thead><tbody data-live data-nights><tr><td colspan="4">${KINDS.map((k) => `${t.kinds[k].name} ${t.kinds[k].from}`).join(', ')}</td></tr></tbody></table><p class="small">${t.pass.note}</p></div>`)}
 ${stop(4, `<div class="slip sign away"><h2>${t.light.title}</h2><p>${t.light.body}</p></div>`)}
-${stop(5, `<div class="slip arrive away"><h2>${t.sea.title}</h2><p class="own" data-live data-own hidden></p><form class="arrive-form" action="${link(c, 'booking')}" method="get"><label for="who">${t.sea.label}</label><input id="who" name="name" autocomplete="name" maxlength="28"><button class="punch" type="submit" data-book><span>${t.sea.go}</span></button></form></div>`)}
+${stop(5, `<div class="slip arrive away"><h2>${t.sea.title.replace(/\. /, '. <span>').concat('</span>')}</h2><p class="own" data-live data-own hidden></p><form class="arrive-form" action="${link(c, 'booking')}" method="get"><label for="who">${t.sea.label}</label><input id="who" name="name" autocomplete="name" maxlength="28"><button class="punch" type="submit" data-book><span>${t.sea.go}</span></button></form></div>`)}
 </main>${footer(c)}
-<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp"><button type="button" class="lamp" data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-live data-clock>${clock('21:04')}</time><span data-live data-lamp-text>${t.lamp.off}</span></p></div>
+<section class="ledge" aria-label="${t.night}"><div class="ledge-lamp idle"><button type="button" class="lamp" disabled data-lamp aria-pressed="false" data-on="${esc(t.lamp.on)}" data-off="${esc(t.lamp.off)}" aria-label="${t.lamp.label}"><i aria-hidden="true"></i></button><p class="clock" aria-hidden="true"><time data-live data-clock>${clock('21:04')}</time><span data-live data-lamp-text>${t.lamp.off}</span></p></div>
 <nav class="line" aria-label="${t.night}"><ol>${t.stops.map(([time, name], i) => `<li><a href="#stop-${i}" data-goto="${i}"${i === 0 ? ' aria-current="step"' : ''}><time>${time}</time><span>${name}</span></a></li>`).join('')}</ol><i class="line-way" aria-hidden="true"><i class="line-train"></i></i></nav>
 ${ticket(c)}</section>`;
 };
@@ -146,17 +148,17 @@ const booking = (c: Ctx): string => {
     `<div class="field"><label for="${id}">${label}</label>${input}<p data-live class="error" id="${id}-error" role="alert"></p></div>`;
   return `<main id="main" class="page page-booking"><div class="page-head"><h1 tabindex="-1">${b.title}</h1><p>${b.demo}</p></div><noscript><p class="page-note">${b.nojs}</p></noscript>
 <div class="desk"><form class="form" data-form novalidate><div class="row">${field('way', b.way, `<select id="way" name="way"><option value="zt">${b.ways[0]}</option><option value="tz">${b.ways[1]}</option></select>`)}${field('date', b.date, `<input id="date" name="date" type="date" aria-describedby="date-error">`)}${field('people', b.people, `<select id="people" name="people">${[1, 2, 3, 4].map((n) => `<option${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}</div>
-<p class="when" data-live data-when></p>${kinds(c, 'kind')}<p data-live data-kind-line>${c.t.kinds.four.line}</p><div class="full" role="status" data-live data-full></div>
+<p class="when" data-live data-when></p><div class="full" role="status" data-live data-full></div>${kinds(c, 'kind')}<p data-live data-kind-line>${c.t.kinds.four.line}</p>
 <fieldset class="places" data-places-set><legend>${b.places}</legend><div class="places-list" data-live data-places></div><p data-live class="error" id="places-error" role="alert"></p></fieldset>
-<div class="row">${field('name', b.name, `<input id="name" name="name" autocomplete="name" maxlength="28" aria-describedby="name-error">`)}${field('email', b.email, `<input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error">`)}</div>
-<dl class="sum" data-live data-sum></dl><p class="error error-pay" role="alert" tabindex="-1" data-live data-pay-error></p><button class="punch punch-big" type="submit" data-pay><span data-live data-pay-text>${b.pay}</span></button><p class="small">${b.demo}</p>
+<div class="row">${field('name', b.name, `<input id="name" name="name" autocomplete="name" maxlength="28" aria-describedby="name-error">`)}${field('email', b.email, `<input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error">`)}${field('food', b.food, `<input id="food" name="food" maxlength="60" aria-describedby="food-error">`)}</div>
+<dl class="sum" data-live data-sum></dl><p class="error error-pay" role="alert" tabindex="-1" data-live data-pay-error></p><p class="why" id="why" data-live data-why hidden></p><button class="punch punch-big" type="submit" data-pay aria-describedby="why"><span data-live data-pay-text>${b.pay}</span></button><p class="small">${b.demo}</p>
 <details><summary>${b.controls}</summary><label class="check"><input type="checkbox" data-decline> ${b.decline}</label></details></form>
 <div class="view" aria-hidden="true">${KINDS.map((k) => `<img vite-ignore data-view="${k}" class="${k === 'four' ? 'on' : ''}" src="${c.root}textures/room-${k}.webp" width="1440" height="1080" alt="" loading="lazy">`).join('')}</div></div>
 <div class="done" data-done hidden tabindex="-1"><h2>${b.done.title}</h2><div class="printed" data-live data-printed></div><p>${b.done.note}</p><p class="done-acts"><a class="line-link" href="${link(c, 'home')}">${b.done.home}</a> <button type="button" class="line-link" data-change>${b.done.change}</button> <button type="button" class="line-link" data-again>${b.done.again}</button></p></div></main>${footer(c)}${bar(c)}`;
 };
 
 const missing = (c: Ctx): string =>
-  `<div class="scene" aria-hidden="true"><picture class="still"><img vite-ignore src="${c.root}stills/berth.webp" alt=""></picture><canvas data-stage></canvas></div><main id="main" class="lost"><div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1>${c.t.missing.title}</h1><p>${c.t.missing.body}</p><p><a class="punch" href="${c.home || './'}"><span>${c.t.missing.back}</span></a></p></div></main>`;
+  `<div class="scene" aria-hidden="true"><picture class="still"><img vite-ignore src="${c.root}stills/berth${c.lang === 'ru' ? '-ru' : ''}.webp" alt=""></picture><canvas data-stage></canvas></div><main id="main" class="lost"><div class="slip plate"><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><h1>${c.t.missing.title}</h1><p>${c.t.missing.body}</p><p><a class="punch" href="${c.home || './'}"><span>${c.t.missing.back}</span></a></p></div></main>`;
 
 const BODY: Record<PageId, (c: Ctx) => string> = {
   home,
@@ -220,7 +222,7 @@ ${base}<title>${t.titles[page]}</title>
 <meta name="theme-color" content="#0a3331">
 <meta property="og:title" content="${esc(t.titles[page])}">
 <meta property="og:description" content="${esc(t.description)}">
-<meta vite-ignore property="og:image" content="${root}stills/cover.jpg">
+<meta vite-ignore property="og:image" content="${SITE}stills/cover.jpg">
 <link vite-ignore rel="icon" href="${root}icon.svg" type="image/svg+xml">
 ${page === 'missing' ? '<meta name="robots" content="noindex">' : `<link vite-ignore rel="alternate" hreflang="en" href="${root}${PATHS[page]}"><link vite-ignore rel="alternate" hreflang="ru" href="${root}ru/${PATHS[page]}">`}
 ${(lang === 'ru' ? ['overpass-c', 'overpass'] : ['overpass']).map((f) => `<link vite-ignore rel="preload" href="${root}fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('')}

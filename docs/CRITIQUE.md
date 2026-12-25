@@ -210,6 +210,22 @@ The site was handed to people who had never seen it, and to a script that presse
 - The heading about dinner stuck out of its card between 1400 and 1500 pixels; small print on the sill and in the cards was small on a large window. It grows with the window now.
 - Paid twice when pressed twice; an address that was typed and then lost; a printed ticket with no way back to the train; a press on the page one is on already loaded it again. All four are gone.
 
+## Round 30, a stranger with a list
+
+- 1512×830: until the scene was ready the snow flew and the train stood still. Five seconds of the departure are filmed from the scene itself, metre by metre; the film starts with the page and the scene goes on from the metre the film has reached.
+- The scene began with a wider picture than the still it replaced. It begins with the same crop now and lets go of it on the way up.
+- Quick scroll on the Russian page: the still of the compartment said WIPE. The still has the word of its own language.
+- The lamp switch did nothing over the valley, on the viaduct and by the sea. It goes into the sill there and the clock takes its place.
+- 320×640: “нет мест” was cut in the table of nights. It stands in two lines, and the table has narrower margins.
+- The price on the ticket lost its last sign with a sleeper for two. The ticket uses the short name, and a night without room shows no price.
+- A lost page lost its text and its way back after a purchase, and on every low window. The rule belonged to the first page only.
+- A night without room was named under the three kinds of place, with a price under it. It is named under the date and again at the button that does not press, and no price stands there.
+- The menu promised to ask about allergies and nobody asked. There is a line for it, and it is printed on the ticket.
+- A slip in an address was answered as if nothing had been typed.
+- The whole night was downloaded before the first live frame. Only the valley is now; everything behind it is asked for when the train is under way, and unpacked when it has arrived. The train itself went from 505 to 312 KB on the line: three millimetres are fine enough from forty metres.
+- One frame in twenty came late on the way down. Everything outside the window is drawn with two samples an edge instead of four, because there is always wet glass before it, and the picture gives way earlier when frames are missed.
+- While this was being mended the empty error lines came up as red boxes. A test caught it before anybody saw them.
+
 ## Who looked, and what it changed
 
 - **Art director.** One frame without the logo must still be ours: the window of the twin at a quarter past midnight is. The first frame was not until the village got its streets.
