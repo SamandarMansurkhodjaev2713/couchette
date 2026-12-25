@@ -50,3 +50,14 @@ export function places(): void {
   // whoever leaves in the middle of a movement is remembered as well
   document.addEventListener('click', keep, true);
 }
+
+/** Safari puts the page where it likes once more after a step back; the last word is the reader's place. */
+export function stand(y: number): void {
+  let moved = false;
+  for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const)
+    addEventListener(n, () => (moved = true), { once: true, passive: true });
+  for (const wait of [0, 60, 200])
+    setTimeout(() => {
+      if (!moved && Math.abs(scrollY - y) > 2) scrollTo({ top: y, behavior: 'instant' });
+    }, wait);
+}

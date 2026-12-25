@@ -13,8 +13,12 @@ interface Leaf {
   w: number;
   /** where the hinge lies when the sheet is flat */
   at: number;
+  /** the blank side of the paper is up */
+  over: boolean;
 }
 
+/** how far the eye is from the sheet, as in fold.css */
+const EYE = 2200;
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 
 export function menu(): void {
@@ -28,6 +32,7 @@ export function menu(): void {
   let p = 0;
   let v = 0;
   let want = 0;
+  let eye = 0;
   let raf = 0;
   let last = 0;
   opener.setAttribute('role', 'button');
@@ -49,7 +54,18 @@ export function menu(): void {
       shade: $('.leaf-shade', el),
       w: down ? el.offsetHeight : el.offsetWidth,
       at: down ? spot(el, 'offsetTop') : spot(el, 'offsetLeft') + el.offsetWidth,
+      over: false,
     }));
+    parts.forEach((el) => el.classList.remove('over'));
+    // the eye of the stylesheet's perspective, on the axis along which the sheet unfolds
+    eye = down ? innerHeight * 0.3 : d.clientWidth * 0.7 - map.offsetLeft;
+  };
+
+  /** Which side is up is worked out here: Safari may paint the blank back over the words. */
+  const turnOver = (l: Leaf, over: boolean): void => {
+    if (over === l.over) return;
+    l.over = over;
+    l.el.classList.toggle('over', over);
   };
 
   const place = (): void => {
@@ -60,6 +76,7 @@ export function menu(): void {
       for (const l of leaves) {
         l.el.style.transform = '';
         l.shade.style.opacity = '0';
+        turnOver(l, false);
       }
       map.style.transform = '';
       return;
@@ -82,6 +99,7 @@ export function menu(): void {
         : `translate3d(${shift}px,0,${lift.toFixed(2)}px) rotateY(${turn.toFixed(2)}deg)`;
       const a = (turn * Math.PI) / 180;
       // paper turned away from the lamp goes dark, paper turned towards it catches a little
+      turnOver(l, Math.sin(a) * (down ? along - eye : eye - along) + Math.cos(a) * (EYE - z) < 0);
       l.shade.style.opacity = (0.62 * Math.abs(Math.sin(a)) * (i % 2 ? 1 : 0.7)).toFixed(3);
       along += (down ? 1 : -1) * l.w * Math.cos(a);
       z += l.w * Math.sin(a);

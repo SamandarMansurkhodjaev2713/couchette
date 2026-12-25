@@ -133,7 +133,6 @@ html:not(.js) .fold:target {
   background:
     linear-gradient(90deg, #0a24231f, #0a242308 9px, #0000 22px calc(100% - 14px), #ffffff8c),
     var(--enamel);
-  backface-visibility: hidden;
 }
 .leaf:nth-child(even) .leaf-front {
   background:
@@ -150,11 +149,17 @@ html:not(.js) .fold:target {
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
-  backface-visibility: hidden;
   background:
     linear-gradient(var(--lacquer), var(--lacquer)) 0 24% / 100% 9px no-repeat,
     linear-gradient(var(--lacquer), var(--lacquer)) 0 calc(24% + 18px) / 100% 2px no-repeat,
     #e3a692;
+}
+.leaf-back,
+.over .leaf-front {
+  visibility: hidden;
+}
+.over .leaf-back {
+  visibility: visible;
 }
 .leaf-shade {
   position: absolute;

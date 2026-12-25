@@ -5,7 +5,7 @@ import { save } from '../state/store';
 import { ROOT, settle } from './address';
 import { $, $$, calm, lang, speak, hold } from './dom';
 import { Board } from './flap';
-import { fresh, keep } from './place';
+import { fresh, keep, stand } from './place';
 
 const TEXTS = [
   'aria-label',
@@ -76,6 +76,8 @@ export function turn(to: Lang, push: boolean): void {
     settle(document, document.baseURI);
     keep();
     history.pushState(fresh(), '', address(to) + location.search + location.hash);
+    // every new entry begins by leaving the place to the browser
+    history.scrollRestoration = 'manual';
   }
   h.lang = next.documentElement.lang;
   document.title = next.title;
@@ -132,7 +134,10 @@ export function languages(): void {
     });
   });
   window.addEventListener('popstate', () => {
-    if (here() !== lang) turn(here(), false);
+    history.scrollRestoration = 'manual';
+    if (here() === lang) return;
+    stand(scrollY);
+    turn(here(), false);
   });
   const hush = (): void => board?.finish();
   addEventListener('wheel', hush, { passive: true });

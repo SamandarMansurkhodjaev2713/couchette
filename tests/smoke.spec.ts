@@ -229,13 +229,17 @@ test('the other language keeps the place, the way back and the sign over the doo
   const html = page.locator('html');
   const y = (): Promise<number> => page.evaluate(() => Math.round(scrollY));
   const path = (): string => new URL(page.url()).pathname;
-  for (const at of ['', 'compartments/']) {
+  for (const [at, part] of [
+    ['', 0.17],
+    ['dining/', 1],
+    ['compartments/', 0.5],
+  ] as const) {
     await page.goto(`./ru/${at}`);
     await page.waitForLoadState('load');
-    await page.evaluate(() => {
+    await page.evaluate((part) => {
       const way = document.documentElement.scrollHeight - innerHeight;
-      scrollTo({ top: way / 2, behavior: 'instant' });
-    });
+      scrollTo({ top: way * part, behavior: 'instant' });
+    }, part);
     await page.waitForTimeout(400);
     const place = await y();
     expect(place).toBeGreaterThan(100);
@@ -285,6 +289,28 @@ test('the night is there before a single picture has come', async ({ page, brows
     }, bare.toString('base64'));
     // the empty window is #071a1a
     expect(light).toBeGreaterThan(45);
+  }
+});
+
+test('the timetable opens with its words, not with the back of the paper', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('[data-menu]').click();
+  for (const wait of [600, 900]) {
+    await page.waitForTimeout(wait);
+    // the printed side is enamel, the back is rose: far less green in it
+    const shot = (await page.locator('.leaf').first().screenshot()).toString('base64');
+    const green = await page.evaluate(async (shot) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${shot}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [1, 1];
+      const g = c.getContext('2d') as CanvasRenderingContext2D;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, img.width * 0.7, img.height * 0.9, 4, 4, 0, 0, 1, 1);
+      return [...g.getImageData(0, 0, 1, 1).data];
+    }, shot);
+    expect(green[1]).toBeGreaterThan(green[0] ?? 0);
   }
 });
 

@@ -203,6 +203,7 @@ The site was handed to people who had never seen it, and to a script that presse
 - The still came to rest within a second and then nothing moved but a colon, and that one blinked in the big sign, where "21 03" reads as a misprint. The picture now takes one slow step back that the still begins and the scene finishes, there is more snow and it falls faster, and only the clock on the sill counts seconds. A dash over the last figure of the sign was the 4 showing from under the 3.
 - For a quarter of a second the window was black. A forty-eight pixel copy of the first picture is written into the page itself and painted together with the text.
 - The timetable ended across the middle of "Trieste 07:12" and looked broken. The ledge is cleared while the sheet is open, and a page of text goes dark behind it.
+- In Safari the open timetable was five blank leaves: the browser painted the back of the paper over the print. The sheet works out by itself now which side is up. The frames of an earlier round had shown it and were read for something else.
 - Between daybreak and the sea a whole screen passed without a word. The paper comes up after half of that.
 - The first picture stood still. It comes to rest while the scene is on its way, and ends exactly where the scene begins.
 - The heading about dinner stuck out of its card between 1400 and 1500 pixels; small print on the sill and in the cards was small on a large window. It grows with the window now.
