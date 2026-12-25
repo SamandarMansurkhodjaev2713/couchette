@@ -9,6 +9,8 @@ import { menu } from './menu';
 import { places } from './place';
 
 const DOOR = 420;
+/** Shutting is quicker than opening: nobody waits for a door, and the page is asked for meanwhile. */
+const SHUT = 240;
 
 /** The compartment door slides across before the browser leaves, and away again on the next page. */
 function door(): void {
@@ -61,8 +63,20 @@ function door(): void {
     mark(true);
     h.classList.add('door-closing');
     rails.door();
-    setTimeout(() => location.assign(to), DOOR);
+    setTimeout(() => location.assign(to), SHUT);
   });
+  // the hand is on the link: the page behind the door is fetched before the finger comes up
+  const asked = new Set<string>();
+  const ask = (e: Event): void => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+    if (!a || a.origin !== location.origin || a.pathname === location.pathname) return;
+    const to = a.href.replace(/#.*/, '');
+    if (asked.has(to)) return;
+    asked.add(to);
+    void fetch(to).catch(() => asked.delete(to));
+  };
+  document.addEventListener('pointerdown', ask, { passive: true });
+  document.addEventListener('pointerover', ask, { passive: true });
 }
 
 /** The switch hangs in the header; on a phone it lives in the timetable, so there are two of them. */

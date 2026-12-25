@@ -204,6 +204,7 @@ The site was handed to people who had never seen it, and to a script that presse
 - For a quarter of a second the window was black. A forty-eight pixel copy of the first picture is written into the page itself and painted together with the text.
 - The timetable ended across the middle of "Trieste 07:12" and looked broken. The ledge is cleared while the sheet is open, and a page of text goes dark behind it.
 - In Safari the open timetable was five blank leaves: the browser painted the back of the paper over the print. The sheet works out by itself now which side is up. The frames of an earlier round had shown it and were read for something else.
+- The door between two pages took 0.42 s to shut before the browser was even told to leave: an impatient hand scrolled on and did it on the wrong page. It shuts in 0.24 s, and the next page is asked for as soon as the hand is on the link.
 - Between daybreak and the sea a whole screen passed without a word. The paper comes up after half of that.
 - The first picture stood still. It comes to rest while the scene is on its way, and ends exactly where the scene begins.
 - The heading about dinner stuck out of its card between 1400 and 1500 pixels; small print on the sill and in the cards was small on a large window. It grows with the window now.
